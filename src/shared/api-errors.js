@@ -41,7 +41,9 @@ const UNIVERSAL_STATUS_GUIDANCE = {
       'Basic merchants are outside the transaction, product, shop and report surfaces. Other ' +
       'causes: the shop is not in the ISV\'s assigned scope (ERR_SHOP_NOT_IN_SCOPE), the report is ' +
       'not available to this plan or partner type (ERR_REPORT_NOT_AVAILABLE), or a KYC gate. Not ' +
-      'retryable without changing the plan, the scope, or the resource.'
+      'retryable without changing the plan, the scope, or the resource. ERR_INDIVIDUAL_ACCOUNT_RESTRICTED ' +
+      'means the merchant is a private individual\'s Personal account, which takes payments with its ' +
+      'webPOS only: no plan or scope change opens it, and an ISV cannot act for one.'
   },
   409: {
     label: 'Conflict',

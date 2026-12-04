@@ -310,7 +310,7 @@ export const processPITransactionTool = {
       paymentMethod: {
         type: "string",
         enum: ["A2A", "CARD_FUNDED", "BNPL", "INSTANT_CREDIT"],
-        description: "How the payer pays, recorded on any transaction an institution processes (and only then: a merchant's process does not record it). A2A = account-to-account transfer. CARD_FUNDED = card-funded transfer. BNPL = buy now pay later. INSTANT_CREDIT = credit approved at purchase. Fee resolution follows it."
+        description: "How the payer pays, recorded on any transaction an institution processes (and only then: a merchant's process does not record it). A2A = account-to-account transfer. CARD_FUNDED = card-funded transfer. BNPL = buy now pay later. INSTANT_CREDIT = credit approved at purchase. payware records it; it does not change the fee."
       },
       deliveryAddressVersion: {
         type: "string",
