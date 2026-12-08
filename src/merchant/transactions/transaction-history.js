@@ -3,6 +3,7 @@ import { createJWTToken } from '../../core/auth/jwt-token.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Get transaction history from payware API (for completed/expired transactions)
@@ -30,7 +31,7 @@ export async function getTransactionHistory({ transactionId, partnerId, privateK
   
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-    const response = await axios.get(`${baseUrl}/transactions-history/${transactionId}`, { headers });
+    const response = await axios.get(`${baseUrl}/transactions-history/${pathSegment(transactionId, 'transactionId')}`, { headers });
     
     return {
       success: true,

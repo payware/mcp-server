@@ -138,6 +138,11 @@ PAYWARE_PARTNER_ID=your_partner_id_here
 PAYWARE_SANDBOX_PRIVATE_KEY_PATH=keys/sandbox-your-private-key.pem
 PAYWARE_PRODUCTION_PRIVATE_KEY_PATH=keys/production-your-private-key.pem
 
+# Optional: the key ID the portal shows for each key, sent as kid in the JWT header
+# (needed once you hold more than one active key in that environment)
+PAYWARE_SANDBOX_KEY_ID=
+PAYWARE_PRODUCTION_KEY_ID=
+
 # Optional: Sandbox base URL (defaults to https://sandbox.payware.eu/api)
 PAYWARE_SANDBOX_URL=https://sandbox.payware.eu/api
 ```

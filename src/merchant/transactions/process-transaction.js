@@ -4,6 +4,7 @@ import { createMinimizedJSON } from '../../core/utils/json-serializer.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { COMMITS } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Process a transaction via payware API (for merchants accepting payments)
@@ -86,7 +87,7 @@ export async function processTransaction({
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
     // Send the exact minimized JSON string that was used for SHA-256 calculation
-    const response = await axios.post(`${baseUrl}/transactions/${transactionId}`, minimizedBodyString, {
+    const response = await axios.post(`${baseUrl}/transactions/${pathSegment(transactionId, 'transactionId')}`, minimizedBodyString, {
       headers,
       // Tell axios to send the string as-is, don't serialize it again
       transformRequest: [(data) => data]

@@ -5,6 +5,7 @@ import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, p
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { COMMITS } from '../../shared/tool-annotations.js';
 import { PAYER_PSEUDONYM_PROPERTIES, resolvePayerPseudonym, payerPseudonymLine } from '../../shared/payer-pseudonym.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /** Product, placement and soundbite codes: the server takes reasonL1 from the product when it is omitted. */
 const PRODUCT_CODE = /^(pr|pl|ps)/;
@@ -153,7 +154,7 @@ export async function processPITransaction({
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
     // Send the exact minimized JSON string that was used for SHA-256 calculation
-    const response = await axios.post(`${baseUrl}/transactions/${transactionId}`, minimizedBodyString, {
+    const response = await axios.post(`${baseUrl}/transactions/${pathSegment(transactionId, 'transactionId')}`, minimizedBodyString, {
       headers,
       // Tell axios to send the string as-is, don't serialize it again
       transformRequest: [(data) => data]

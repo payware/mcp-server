@@ -4,6 +4,7 @@ import { createMinimizedJSON } from '../../core/utils/json-serializer.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { CHANGES } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Cancel a transaction via payware API
@@ -55,7 +56,7 @@ export async function cancelTransaction({
   try {
     // Send the exact minimized JSON string that was used for SHA-256 calculation
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-    const response = await axios.patch(`${baseUrl}/transactions/${transactionId}`, minimizedBodyString, {
+    const response = await axios.patch(`${baseUrl}/transactions/${pathSegment(transactionId, 'transactionId')}`, minimizedBodyString, {
       headers,
       // Tell axios to send the string as-is, don't serialize it again
       transformRequest: [(data) => data]

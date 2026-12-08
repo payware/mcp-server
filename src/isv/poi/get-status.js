@@ -3,6 +3,7 @@ import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Get POI status via ISV authentication
@@ -38,7 +39,7 @@ export async function getPOIStatus({ poiId, sessionToken, merchantPartnerId, oau
     // The session token pins one sale: with it the response also carries that session's
     // transactionId and transactionStatus. A GET is signed without a body, so the query string is free.
     const query = sessionToken ? `?sessionToken=${encodeURIComponent(sessionToken)}` : '';
-    const response = await axios.get(`${baseUrl}/poi/${poiId}/status${query}`, { headers });
+    const response = await axios.get(`${baseUrl}/poi/${pathSegment(poiId, 'poiId')}/status${query}`, { headers });
 
     return {
       success: true,

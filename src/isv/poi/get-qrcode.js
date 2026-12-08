@@ -3,6 +3,7 @@ import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Get POI QR code image via ISV authentication
@@ -35,7 +36,7 @@ export async function getPOIQRCode({ poiId, format = 'PNG', merchantPartnerId, o
 
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-    const response = await axios.get(`${baseUrl}/poi/${poiId}/image`, {
+    const response = await axios.get(`${baseUrl}/poi/${pathSegment(poiId, 'poiId')}/image`, {
       headers,
       params: { format },
       responseType: 'arraybuffer'

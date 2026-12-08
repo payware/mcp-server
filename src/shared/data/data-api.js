@@ -4,6 +4,7 @@ import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
 import { createMinimizedJSON } from '../../core/utils/json-serializer.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { describeApiError } from '../api-errors.js';
+import { pathSegment } from '../path-segment.js';
 
 /**
  * The report ids in the server's registry. The list endpoint returns each as a `path`
@@ -235,7 +236,7 @@ export async function getReportStatus({
 
   try {
     const response = await axios.get(
-      `${getProductionUrl()}/data-retrieval/request/${requestId}/status`,
+      `${getProductionUrl()}/data-retrieval/request/${pathSegment(requestId, 'requestId')}/status`,
       { headers }
     );
 
@@ -243,7 +244,7 @@ export async function getReportStatus({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/request/${requestId}/status`,
+        url: `${getProductionUrl()}/data-retrieval/request/${pathSegment(requestId, 'requestId')}/status`,
         method: 'GET',
         statusCode: response.status
       }
@@ -275,7 +276,7 @@ export async function exportReport({
 
   try {
     const response = await axios.post(
-      `${getProductionUrl()}/data-retrieval/request/${requestId}/export/${outputFormat}`,
+      `${getProductionUrl()}/data-retrieval/request/${pathSegment(requestId, 'requestId')}/export/${pathSegment(outputFormat, 'outputFormat')}`,
       requestBody,
       { headers }
     );
@@ -284,7 +285,7 @@ export async function exportReport({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/request/${requestId}/export/${outputFormat}`,
+        url: `${getProductionUrl()}/data-retrieval/request/${pathSegment(requestId, 'requestId')}/export/${pathSegment(outputFormat, 'outputFormat')}`,
         method: 'POST',
         statusCode: response.status
       }
@@ -310,7 +311,7 @@ export async function getExportStatus({
 
   try {
     const response = await axios.get(
-      `${getProductionUrl()}/data-retrieval/export/${exportId}/status`,
+      `${getProductionUrl()}/data-retrieval/export/${pathSegment(exportId, 'exportId')}/status`,
       { headers }
     );
 
@@ -318,7 +319,7 @@ export async function getExportStatus({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/export/${exportId}/status`,
+        url: `${getProductionUrl()}/data-retrieval/export/${pathSegment(exportId, 'exportId')}/status`,
         method: 'GET',
         statusCode: response.status
       }
@@ -344,7 +345,7 @@ export async function downloadExport({
 
   try {
     const response = await axios.get(
-      `${getProductionUrl()}/data-retrieval/export/${exportId}/download`,
+      `${getProductionUrl()}/data-retrieval/export/${pathSegment(exportId, 'exportId')}/download`,
       {
         headers,
         responseType: 'arraybuffer' // For binary data (PDF, Excel, etc.)
@@ -358,7 +359,7 @@ export async function downloadExport({
       contentLength: response.headers['content-length'],
       contentDisposition: response.headers['content-disposition'],
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/export/${exportId}/download`,
+        url: `${getProductionUrl()}/data-retrieval/export/${pathSegment(exportId, 'exportId')}/download`,
         method: 'GET',
         statusCode: response.status
       }
@@ -385,7 +386,7 @@ export async function cancelReport({
 
   try {
     const response = await axios.put(
-      `${getProductionUrl()}/data-retrieval/${requestId}/cancel`,
+      `${getProductionUrl()}/data-retrieval/${pathSegment(requestId, 'requestId')}/cancel`,
       requestBody,
       { headers }
     );
@@ -394,7 +395,7 @@ export async function cancelReport({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/${requestId}/cancel`,
+        url: `${getProductionUrl()}/data-retrieval/${pathSegment(requestId, 'requestId')}/cancel`,
         method: 'PUT',
         statusCode: response.status
       }
@@ -421,7 +422,7 @@ export async function cancelExport({
 
   try {
     const response = await axios.put(
-      `${getProductionUrl()}/data-retrieval/${exportId}/cancel`,
+      `${getProductionUrl()}/data-retrieval/${pathSegment(exportId, 'exportId')}/cancel`,
       requestBody,
       { headers }
     );
@@ -430,7 +431,7 @@ export async function cancelExport({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/${exportId}/cancel`,
+        url: `${getProductionUrl()}/data-retrieval/${pathSegment(exportId, 'exportId')}/cancel`,
         method: 'PUT',
         statusCode: response.status
       }
@@ -486,7 +487,7 @@ export async function getReportRequests({
 
   try {
     const response = await axios.get(
-      `${getProductionUrl()}/data-retrieval/${unitId}`,
+      `${getProductionUrl()}/data-retrieval/${pathSegment(unitId, 'unitId')}`,
       { headers }
     );
 
@@ -494,7 +495,7 @@ export async function getReportRequests({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/${unitId}`,
+        url: `${getProductionUrl()}/data-retrieval/${pathSegment(unitId, 'unitId')}`,
         method: 'GET',
         statusCode: response.status
       }
@@ -520,7 +521,7 @@ export async function getExportList({
 
   try {
     const response = await axios.get(
-      `${getProductionUrl()}/data-retrieval/exports/${requestId}`,
+      `${getProductionUrl()}/data-retrieval/exports/${pathSegment(requestId, 'requestId')}`,
       { headers }
     );
 
@@ -528,7 +529,7 @@ export async function getExportList({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${getProductionUrl()}/data-retrieval/exports/${requestId}`,
+        url: `${getProductionUrl()}/data-retrieval/exports/${pathSegment(requestId, 'requestId')}`,
         method: 'GET',
         statusCode: response.status
       }

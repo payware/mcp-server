@@ -3,6 +3,7 @@ import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Get POI details via ISV authentication
@@ -38,7 +39,7 @@ export async function getPOI({ poiId, merchantPartnerId, oauth2Token, useSandbox
 
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-    const response = await axios.get(`${baseUrl}/poi/${poiId}`, { headers });
+    const response = await axios.get(`${baseUrl}/poi/${pathSegment(poiId, 'poiId')}`, { headers });
 
     return {
       success: true,

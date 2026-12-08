@@ -4,6 +4,7 @@ import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
 import { createMinimizedJSON } from '../../core/utils/json-serializer.js';
 import { getSandboxUrl, getProductionUrl } from '../../config/env.js';
 import { describeApiError } from '../api-errors.js';
+import { pathSegment } from '../path-segment.js';
 
 /**
  * Product types
@@ -245,7 +246,7 @@ export async function getProduct({
 
   try {
     const response = await axios.get(
-      `${baseUrl}/products/${productId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}`,
       { headers }
     );
 
@@ -253,7 +254,7 @@ export async function getProduct({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}`,
         method: 'GET',
         statusCode: response.status
       }
@@ -317,7 +318,7 @@ export async function updateProduct({
 
   try {
     const response = await axios.patch(
-      `${baseUrl}/products/${productId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}`,
       minimizedBody,
       { headers }
     );
@@ -326,7 +327,7 @@ export async function updateProduct({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}`,
         method: 'PATCH',
         requestBody: minimizedBody,
         statusCode: response.status
@@ -355,14 +356,14 @@ export async function deleteProduct({
 
   try {
     const response = await axios.delete(
-      `${baseUrl}/products/${productId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}`,
       { headers }
     );
 
     return {
       success: true,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}`,
         method: 'DELETE',
         statusCode: response.status
       }
@@ -405,7 +406,7 @@ export async function getProductImage({
 
   try {
     const response = await axios.post(
-      `${baseUrl}/products/${productId}/image`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/image`,
       minimizedBody,
       { headers }
     );
@@ -414,7 +415,7 @@ export async function getProductImage({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/image`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/image`,
         method: 'POST',
         requestBody: minimizedBody,
         statusCode: response.status
@@ -464,7 +465,7 @@ export async function createPriceSchedule({
 
   try {
     const response = await axios.post(
-      `${baseUrl}/products/${productId}/schedules`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules`,
       minimizedBody,
       { headers }
     );
@@ -473,7 +474,7 @@ export async function createPriceSchedule({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/schedules`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules`,
         method: 'POST',
         requestBody: minimizedBody,
         statusCode: response.status
@@ -502,7 +503,7 @@ export async function getProductSchedules({
 
   try {
     const response = await axios.get(
-      `${baseUrl}/products/${productId}/schedules`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules`,
       { headers }
     );
 
@@ -510,7 +511,7 @@ export async function getProductSchedules({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/schedules`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules`,
         method: 'GET',
         statusCode: response.status
       }
@@ -542,7 +543,7 @@ export async function getSchedule({
 
   try {
     const response = await axios.get(
-      `${baseUrl}/products/${productId}/schedules/${scheduleId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules/${pathSegment(scheduleId, 'scheduleId')}`,
       { headers }
     );
 
@@ -550,7 +551,7 @@ export async function getSchedule({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/schedules/${scheduleId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules/${pathSegment(scheduleId, 'scheduleId')}`,
         method: 'GET',
         statusCode: response.status
       }
@@ -595,7 +596,7 @@ export async function updatePriceSchedule({
 
   try {
     const response = await axios.patch(
-      `${baseUrl}/products/${productId}/schedules/${scheduleId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules/${pathSegment(scheduleId, 'scheduleId')}`,
       minimizedBody,
       { headers }
     );
@@ -604,7 +605,7 @@ export async function updatePriceSchedule({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/schedules/${scheduleId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules/${pathSegment(scheduleId, 'scheduleId')}`,
         method: 'PATCH',
         requestBody: minimizedBody,
         statusCode: response.status
@@ -637,14 +638,14 @@ export async function deletePriceSchedule({
 
   try {
     const response = await axios.delete(
-      `${baseUrl}/products/${productId}/schedules/${scheduleId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules/${pathSegment(scheduleId, 'scheduleId')}`,
       { headers }
     );
 
     return {
       success: true,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/schedules/${scheduleId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/schedules/${pathSegment(scheduleId, 'scheduleId')}`,
         method: 'DELETE',
         statusCode: response.status
       }
@@ -692,7 +693,7 @@ export async function registerAudio({
 
   try {
     const response = await axios.post(
-      `${baseUrl}/products/${productId}/audios/upload`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios/upload`,
       formData,
       {
         // axios sets the multipart Content-Type with its boundary for a native FormData
@@ -704,7 +705,7 @@ export async function registerAudio({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/audios/upload`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios/upload`,
         method: 'POST',
         statusCode: response.status
       }
@@ -732,7 +733,7 @@ export async function getProductAudios({
 
   try {
     const response = await axios.get(
-      `${baseUrl}/products/${productId}/audios`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios`,
       { headers }
     );
 
@@ -740,7 +741,7 @@ export async function getProductAudios({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/audios`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios`,
         method: 'GET',
         statusCode: response.status
       }
@@ -772,7 +773,7 @@ export async function getAudio({
 
   try {
     const response = await axios.get(
-      `${baseUrl}/products/${productId}/audios/${audioId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios/${pathSegment(audioId, 'audioId')}`,
       { headers }
     );
 
@@ -780,7 +781,7 @@ export async function getAudio({
       success: true,
       data: response.data,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/audios/${audioId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios/${pathSegment(audioId, 'audioId')}`,
         method: 'GET',
         statusCode: response.status
       }
@@ -819,7 +820,7 @@ export async function updateAudio({
   }
 
   const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-  const audioUrl = `${baseUrl}/products/${productId}/audios/${audioId}`;
+  const audioUrl = `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios/${pathSegment(audioId, 'audioId')}`;
 
   const send = async (method, url, requestBody, operation) => {
     const minimizedBody = createMinimizedJSON(requestBody);
@@ -873,14 +874,14 @@ export async function deleteAudio({
 
   try {
     const response = await axios.delete(
-      `${baseUrl}/products/${productId}/audios/${audioId}`,
+      `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios/${pathSegment(audioId, 'audioId')}`,
       { headers }
     );
 
     return {
       success: true,
       requestInfo: {
-        url: `${baseUrl}/products/${productId}/audios/${audioId}`,
+        url: `${baseUrl}/products/${pathSegment(productId, 'productId')}/audios/${pathSegment(audioId, 'audioId')}`,
         method: 'DELETE',
         statusCode: response.status
       }

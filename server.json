@@ -8,12 +8,12 @@
     "url": "https://github.com/payware/mcp-server",
     "source": "github"
   },
-  "version": "2.6.2",
+  "version": "2.7.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@payware/mcp-server",
-      "version": "2.6.2",
+      "version": "2.7.0",
       "transport": {
         "type": "stdio"
       },
@@ -48,6 +48,16 @@
           "description": "Path to the RSA private key for production",
           "isRequired": false,
           "format": "filepath"
+        },
+        {
+          "name": "PAYWARE_SANDBOX_KEY_ID",
+          "description": "Key ID of the sandbox private key, sent as kid in the JWT header; needed once you hold more than one active sandbox key",
+          "isRequired": false
+        },
+        {
+          "name": "PAYWARE_PRODUCTION_KEY_ID",
+          "description": "Key ID of the production private key, sent as kid in the JWT header; needed once you hold more than one active production key",
+          "isRequired": false
         },
         {
           "name": "PAYWARE_OAUTH_CLIENT_ID",

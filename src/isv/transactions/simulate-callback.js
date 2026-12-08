@@ -27,7 +27,7 @@ TRANSACTION_FINALIZED callback carries, which is what a handler needs in order t
 
 **Where the callback goes.** A transaction you create on a merchant's behalf calls back to the
 \`callbackUrl\` you give when creating it; a POI sale calls back to the POI's \`callbackUrl\`. Both are
-signed with your ISV callback key, so verify them with your own payware public key. Give no callbackUrl
+signed with payware's signing key for you, named by the JWT header's kid, so verify them with that key from the payware keys in your portal settings or your key set address. Give no callbackUrl
 and that transaction sends no callbacks at all - the merchant's default URL is not used. Without a backend, follow the
 transaction with \`payware_operations_get_transaction_status\` while it is ACTIVE and then
 \`payware_operations_get_transaction_history\` once, or a POI sale with \`payware_poi_get_status\`.

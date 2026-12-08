@@ -116,6 +116,29 @@ export function getLinksUrl(useSandbox = true) {
   return useSandbox ? 'https://go-sandbox.payware.eu' : 'https://go.payware.eu';
 }
 
+/**
+ * The key ID (kid) to send with a private key: PAYWARE_SANDBOX_KEY_ID for the sandbox key file's key,
+ * PAYWARE_PRODUCTION_KEY_ID for the production one's, otherwise none.
+ *
+ * Matched by the key's content, not by the environment the caller names, so a key passed as an argument
+ * never carries the other file's kid. payware needs the kid once a partner holds more than one active key;
+ * with a single key it may be left out, and a kid that names no key of the partner is refused.
+ * @param {string} privateKey - The private key about to sign
+ * @returns {string|undefined} The key ID, or undefined when none is configured for this key
+ */
+export function keyIdForPrivateKey(privateKey) {
+  if (!privateKey) return undefined;
+  const text = (pem) => pem.replace(/\s+/g, '');
+  const wanted = text(privateKey);
+  for (const useSandbox of [true, false]) {
+    const kid = (process.env[useSandbox ? 'PAYWARE_SANDBOX_KEY_ID' : 'PAYWARE_PRODUCTION_KEY_ID'] || '').trim();
+    if (!kid) continue;
+    const configured = getPrivateKeySafe(useSandbox);
+    if (configured && text(configured) === wanted) return kid;
+  }
+  return undefined;
+}
+
 /** The environment variable that holds the private key path of one environment, for error texts. */
 export function privateKeyVariable(useSandbox = true) {
   return useSandbox ? 'PAYWARE_SANDBOX_PRIVATE_KEY_PATH' : 'PAYWARE_PRODUCTION_PRIVATE_KEY_PATH';
@@ -134,6 +157,8 @@ export function getEnvironmentConfig() {
     productionUrl: getProductionUrl(),
     hasSandboxPrivateKey: !!process.env.PAYWARE_SANDBOX_PRIVATE_KEY_PATH,
     hasProductionPrivateKey: !!process.env.PAYWARE_PRODUCTION_PRIVATE_KEY_PATH,
+    sandboxKeyId: process.env.PAYWARE_SANDBOX_KEY_ID || null,
+    productionKeyId: process.env.PAYWARE_PRODUCTION_KEY_ID || null,
     configuredAt: new Date().toISOString()
   };
 }

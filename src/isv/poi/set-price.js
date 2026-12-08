@@ -3,6 +3,7 @@ import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { CHANGES } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Set price on a POI via ISV authentication
@@ -57,7 +58,7 @@ export async function setPOIPrice({ poiId, amount, currency, ttlSeconds, tip, me
 
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-    const response = await axios.put(`${baseUrl}/poi/${poiId}/price`, requestBody, { headers });
+    const response = await axios.put(`${baseUrl}/poi/${pathSegment(poiId, 'poiId')}/price`, requestBody, { headers });
 
     return {
       success: true,

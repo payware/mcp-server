@@ -3,6 +3,7 @@ import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { describeApiError } from '../../shared/api-errors.js';
 import { CHANGES } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Cancel a transaction via payware API as an ISV
@@ -60,7 +61,7 @@ export async function cancelTransaction({ transactionId, statusMessage, merchant
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
     // Send the exact minimized JSON string that was used for SHA-256 calculation
-    const response = await axios.patch(`${baseUrl}/transactions/${transactionId}`, minimizedBodyString, {
+    const response = await axios.patch(`${baseUrl}/transactions/${pathSegment(transactionId, 'transactionId')}`, minimizedBodyString, {
       headers: {
         'Authorization': `Bearer ${jwtData.token}`,
         'Content-Type': 'application/json',

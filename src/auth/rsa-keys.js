@@ -80,7 +80,7 @@ ${keyPair.publicKey}
 
 **Next Steps:**
 1. Save private key to secure location
-2. Register public key with payware sandbox
+2. Add the public key to your keys in the payware portal (Settings, Authentication); send its key ID as kid in the JWT header
 3. Use private key to create JWT tokens`
       }]
     };

@@ -151,7 +151,7 @@ ${Object.entries(config.headers).map(([key, value]) => `- ${key}: ${value}`).joi
 
 **Next Steps:**
 1. Generate RSA key pair (2048-bit minimum)
-2. Register public key in payware portal
+2. Add the public key to your keys in the payware portal (Settings, Authentication)
 3. Create JWT token with proper structure
 4. Test with create transaction endpoint
 5. Implement callback handler for status updates

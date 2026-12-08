@@ -3,6 +3,7 @@ import { createJWTToken } from '../../core/auth/jwt-token.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Get transaction status via payware API (active transactions)
@@ -37,7 +38,7 @@ export async function getPITransactionStatus({
 
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-    const response = await axios.get(`${baseUrl}/transactions/${transactionId}`, {
+    const response = await axios.get(`${baseUrl}/transactions/${pathSegment(transactionId, 'transactionId')}`, {
       headers,
       // Offer reads only (pr, pl, ps): the country the delivery is priced for and the quantity of the
       // lines. Left out when not given, so a plain read is the request it always was.

@@ -4,6 +4,7 @@ import { createMinimizedJSON } from '../../core/utils/json-serializer.js';
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
 import { CHANGES, CREATES, READS } from '../../shared/tool-annotations.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Merchant invitations - how an ISV onboards a merchant onto payware.
@@ -116,7 +117,7 @@ export async function getInvitation({ invitationId, partnerId, privateKey, useSa
   }
   try {
     const response = await isvRequest({
-      method: 'get', path: `/isv/invitations/${invitationId}`, partnerId, privateKey, useSandbox
+      method: 'get', path: `/isv/invitations/${pathSegment(invitationId, 'invitationId')}`, partnerId, privateKey, useSandbox
     });
     return {
       success: true,
@@ -136,7 +137,7 @@ export async function cancelInvitation({ invitationId, partnerId, privateKey, us
   }
   try {
     const response = await isvRequest({
-      method: 'delete', path: `/isv/invitations/${invitationId}`, partnerId, privateKey, useSandbox
+      method: 'delete', path: `/isv/invitations/${pathSegment(invitationId, 'invitationId')}`, partnerId, privateKey, useSandbox
     });
     return {
       success: true,

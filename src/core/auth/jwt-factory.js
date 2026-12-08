@@ -117,6 +117,10 @@ async function createJWTTokenWithCustomPayload(payload, privateKey, requestBody)
     alg: 'RS256',
     typ: 'JWT'
   };
+  // The key's ID, which payware needs once the partner holds more than one active key.
+  const { keyIdForPrivateKey } = await import('../../config/env.js');
+  const keyId = keyIdForPrivateKey(privateKey);
+  if (keyId) header.kid = keyId;
 
   // Add contentSha256 to header if request body exists (SHA-256 is preferred over MD5)
   if (requestBody) {

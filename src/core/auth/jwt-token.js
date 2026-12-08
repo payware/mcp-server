@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { normalizePrivateKey, getKeyInfo } from '../utils/key-utils.js';
-import { getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
+import { getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable, keyIdForPrivateKey } from '../../config/env.js';
 import { createDeterministicJSON, createMinimizedJSON } from '../utils/json-serializer.js';
 import { LOCAL } from '../../shared/tool-annotations.js';
 
@@ -58,9 +58,10 @@ export function serializePayload(payload) {
  * @param {string} partnerId - Partner ID from payware
  * @param {string} privateKey - RSA private key in PEM format
  * @param {Object} requestBody - Request body (for POST/PUT/PATCH requests)
+ * @param {string} keyId - The key's ID for the header's kid; by default the one configured for this key
  * @returns {Object} Object containing JWT token and metadata
  */
-export function createJWTToken(partnerId, privateKey, requestBody = null) {
+export function createJWTToken(partnerId, privateKey, requestBody = null, keyId = keyIdForPrivateKey(privateKey)) {
   const now = Math.floor(Date.now() / 1000);
   
   // Normalize the private key to handle flexible formats
@@ -71,6 +72,8 @@ export function createJWTToken(partnerId, privateKey, requestBody = null) {
     alg: 'RS256',
     typ: 'JWT'
   };
+  // The key's ID, which payware needs once the partner holds more than one active key.
+  if (keyId) header.kid = keyId;
   
   // Add contentSha256 to header if request body exists (for POST/PUT/PATCH)
   // CRITICAL: The requestBody here must be the EXACT same string that will
@@ -465,6 +468,7 @@ SHA-256 hash (Base64): \`${sha256Hash}\`
       const jwtHeader = {
         alg: 'RS256',
         typ: 'JWT',
+        ...(keyIdForPrivateKey(privateKey) ? { kid: keyIdForPrivateKey(privateKey) } : {}),
         contentSha256: sha256Hash
       };
 

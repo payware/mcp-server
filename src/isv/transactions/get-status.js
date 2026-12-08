@@ -4,6 +4,7 @@ import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } 
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
 import { transactionSummary } from '../../shared/transaction-summary.js';
+import { pathSegment } from '../../shared/path-segment.js';
 
 /**
  * Get transaction status from payware API as an ISV
@@ -45,7 +46,7 @@ export async function getTransactionStatus({ transactionId, merchantPartnerId, o
 
   try {
     const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
-    const response = await axios.get(`${baseUrl}/transactions/${transactionId}`, { headers });
+    const response = await axios.get(`${baseUrl}/transactions/${pathSegment(transactionId, 'transactionId')}`, { headers });
 
     return {
       success: true,
