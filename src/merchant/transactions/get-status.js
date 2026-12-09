@@ -117,7 +117,7 @@ been shown at scan time.
 
 💰 **Amounts follow the currency, not a fixed two decimals.** \`amount\`, \`fee\`, \`payerAmount\` and
 \`payeeAmount\` are decimal strings at the smallest unit their own currency can be paid in - none for
-JPY, two for EUR, eight for BTC. Parse them with a decimal type; never compare them as strings, and
+JPY, two for EUR, three for KWD. Parse them with a decimal type; never compare them as strings, and
 never assume two places. \`feeRate\` carries up to six decimals and \`feeFixed\` full stored precision:
 both are informational, and recomputing the fee from them and submitting that at finalize is rejected
 with ERR_FEE_MISMATCH. Echo \`fee\` back unchanged instead.`,
