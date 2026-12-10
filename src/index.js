@@ -226,10 +226,15 @@ process.exit = function(code) {
   originalExit.call(this, code);
 };
 
-// Start the server
-const server = new PaywareMCPServer();
-server.run().catch(error => {
+// Start the server. The constructor throws on a partner type that is invalid or not allowed in this
+// installation (PAYWARE_ALLOWED_PARTNER_TYPES); report that the same way as a failed start.
+const reportStartFailure = (error) => {
   // Send error to stderr (not stdout) to avoid MCP protocol corruption
   process.stderr.write(`Failed to start payware MCP Server: ${error.message}\n`);
   process.exit(1);
-});
+};
+try {
+  new PaywareMCPServer().run().catch(reportStartFailure);
+} catch (error) {
+  reportStartFailure(error);
+}

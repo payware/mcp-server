@@ -802,6 +802,14 @@ describe('the payer role', () => {
     assert.match(description, /never the name, street, phone or email/);
   });
 
+  test('every payer tool names the Payment Link Terms, and read_link and create_session return their address', async () => {
+    const terms = 'https://legal.payware.eu/en/payment-link-terms';
+    for (const t of getPayerTools()) assert.ok(t.description.includes(terms), `${t.name} does not name the terms`);
+    reset();
+    script('GET /links/pa87654321', { status: 200, body: SESSION });
+    assert.ok(text(await payer('payware_payer_read_link', { link: 'pa87654321' })).includes(`Terms: ${terms}`));
+  });
+
   test('read_link: a session shows its delivery line with the deliveryTo country, as lines carry none', async () => {
     reset();
     script('GET /links/pa87654321', { status: 200, body: SESSION });

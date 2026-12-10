@@ -13,6 +13,13 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.8.0
+
+- **A plugin for Claude Code** - `claude-plugin/` packages this server for Claude Code: install it with `/plugin install payware --marketplace payware/mcp-server` and Claude Code asks for your partner type, Partner ID and key files instead of you editing a configuration. It offers the merchant, ISV and payer roles, in the sandbox and in production, and includes a short skill on working with payware. See [claude-plugin/README.md](claude-plugin/README.md)
+- **The dependency tree ships with the package** - the lock file is now `npm-shrinkwrap.json` and is published, so `npx` and `npm install` get exactly the dependencies the tests ran against. Dependencies updated; `npm audit` reports none vulnerable
+- **`PAYWARE_ALLOWED_PARTNER_TYPES`** - optional, comma-separated: the partner types an installation may start as. Unset allows all; the plugin sets `merchant,isv,payer`. A `PAYWARE_*` variable that is empty or holds an unexpanded `${...}` placeholder now counts as unset
+- **Payment Link Terms** - the payer tools name the [Payment Link Terms](https://legal.payware.eu/en/payment-link-terms), and `payware_payer_read_link` and `payware_payer_create_session` return their address
+
 ## What's New in 2.5.0
 
 - **The merchant's tip on a POI price** - `payware_poi_set_price` takes an optional `tip`, inside `amount` (amount = bill + tip), for a waiter's tip on a table's QR code or NFC tag. payware records it on the payment created at the scan as the merchant's tip (`tipEnteredBy` `MERCHANT`), and the payer's bank offers no second one; without it the payer may still tip in the bank app where the shop allows tips. A tip that is not above 0, is finer than the currency allows or is more than the amount before it is `ERR_INVALID_TIP`. The POI reads show it as `pendingTip`
@@ -479,7 +486,7 @@ A walk-through, with the assistant playing both sides:
 2. **Bank:** `payware_operations_get_transaction_status` with the `pa` id (add `deliveryCountry` and `quantity` for a `pr` id; `payware_fi_quote` re-prices without side effects), then `payware_operations_process_transaction` with `amount` equal to the `total`, then `payware_operations_finalize_transaction` with `EXECUTING` and `CONFIRMED`.
 3. **Payer:** `payware_payer_watch` with the `pa` id returns `PAID`.
 
-Payment links are real only on `go.payware.eu` and `paywa.re` (`go-sandbox.payware.eu` and `sandbox.paywa.re` for the sandbox, `localhost` for local development), and the payer tools refuse any other host. A person always approves in their own banking app and never gives their bank credentials to an assistant. Payments are final.
+Payment links are real only on `go.payware.eu` and `paywa.re` (`go-sandbox.payware.eu` and `sandbox.paywa.re` for the sandbox, `localhost` for local development), and the payer tools refuse any other host. A person always approves in their own banking app and never gives their bank credentials to an assistant. Payments are final. Reading links and opening purchase sessions, by a person or an assistant acting for them, are governed by the [Payment Link Terms](https://legal.payware.eu/en/payment-link-terms); `payware_payer_read_link` and `payware_payer_create_session` return that address.
 
 ## Dependencies
 

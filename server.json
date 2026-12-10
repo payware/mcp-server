@@ -8,12 +8,12 @@
     "url": "https://github.com/payware/mcp-server",
     "source": "github"
   },
-  "version": "2.7.1",
+  "version": "2.8.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@payware/mcp-server",
-      "version": "2.7.1",
+      "version": "2.8.0",
       "transport": {
         "type": "stdio"
       },
@@ -75,6 +75,12 @@
         {
           "name": "PAYWARE_LINKS_BASE_URL",
           "description": "Payer role only: the base URL of the public link host, e.g. http://localhost:8080 for a local payware server. Defaults to https://go-sandbox.payware.eu (sandbox) or https://go.payware.eu (production)",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "PAYWARE_ALLOWED_PARTNER_TYPES",
+          "description": "Comma-separated partner types this installation may start as; unset allows all. The Claude Code plugin sets merchant,isv,payer",
           "isRequired": false,
           "format": "string"
         },

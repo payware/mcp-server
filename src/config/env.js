@@ -13,6 +13,30 @@ import { resolve } from 'path';
 // Load environment variables from .env file (silent mode for MCP compatibility)
 config({ debug: false });
 
+/**
+ * Drop PAYWARE_* variables that are empty or still hold an unexpanded `${...}` placeholder, so that
+ * everything below sees them as unset. A client that fills the variables from its own settings, such as
+ * the Claude Code plugin in claude-plugin/ with `${user_config.KEY}`, may pass an optional setting the
+ * user left empty as "" or as the placeholder text itself; either would otherwise be read as a key path,
+ * key ID or client secret and fail later with a confusing error.
+ * @param {Object} env - The environment to clean, process.env by default
+ * @returns {string[]} The names of the variables dropped
+ */
+export function dropUnsetPaywareVariables(env = process.env) {
+  const dropped = [];
+  for (const name of Object.keys(env)) {
+    if (!name.startsWith('PAYWARE_')) continue;
+    const value = (env[name] ?? '').trim();
+    if (value === '' || /^\$\{[^}]*\}$/.test(value)) {
+      delete env[name];
+      dropped.push(name);
+    }
+  }
+  return dropped;
+}
+
+dropUnsetPaywareVariables();
+
 // Valid partner types
 const VALID_PARTNER_TYPES = ['merchant', 'isv', 'payment_institution', 'payer'];
 const DEFAULT_PARTNER_TYPE = 'merchant';
@@ -199,7 +223,26 @@ export function getPartnerType() {
     throw new Error(`Invalid partner type: ${partnerType}. Valid types: ${VALID_PARTNER_TYPES.join(', ')}`);
   }
 
+  const allowed = getAllowedPartnerTypes();
+  if (allowed && !allowed.includes(partnerType)) {
+    throw new Error(`Partner type ${partnerType} is not available in this installation. Available: ${allowed.join(', ')}`);
+  }
+
   return partnerType;
+}
+
+/**
+ * The partner types this installation may start as, from PAYWARE_ALLOWED_PARTNER_TYPES (comma-separated),
+ * or null when it is unset, which allows every type. The Claude Code plugin sets it to merchant,isv,payer:
+ * the payment institution role stays available to institutions that install the server from npm. A name
+ * that is not a partner type is ignored; a list with no valid name allows nothing, so a typo can never
+ * widen what an installation may do.
+ * @returns {string[]|null} The allowed partner types, or null for all
+ */
+export function getAllowedPartnerTypes() {
+  const raw = process.env.PAYWARE_ALLOWED_PARTNER_TYPES;
+  if (raw === undefined) return null;
+  return raw.split(',').map((name) => name.trim()).filter((name) => VALID_PARTNER_TYPES.includes(name));
 }
 
 /**

@@ -20,10 +20,13 @@ import {
  * own banking app. Then it watches the link until it is PAID, EXPIRED or UNAVAILABLE.
  */
 
+const TERMS_URL = 'https://legal.payware.eu/en/payment-link-terms';
+
 const SAFETY = `**Safety rules - read them to the person if they ask.**
 - A payware payment link is real only on go.payware.eu and paywa.re (go-sandbox.payware.eu and sandbox.paywa.re for the sandbox, localhost for local development). Any other host is not payware: do not pay it, do not follow it.
 - The person approves the payment in their own banking app, on the bank's screen. Never ask the person for bank credentials, card numbers, PINs or one-time codes, and never ask them to type any of those anywhere.
-- Payments are final. Show the person what they are buying, the delivery country and the total, and let them decide.`;
+- Payments are final. Show the person what they are buying, the delivery country and the total, and let them decide.
+- Reading links and opening sessions, by the person or by you for them, is governed by the Payment Link Terms (${TERMS_URL}). Act only on the person's instruction.`;
 
 /**
  * What only the person does, on payware's own page (spec 23.4 and 24.2), said to the agent in every payer tool. The
@@ -153,7 +156,7 @@ ${PAGE_ONLY}`,
     return {
       content: [{
         type: 'text',
-        text: `🔗 **Link ${id}**: ${link.kind ?? 'link'}, status **${link.status ?? 'unknown'}**${short ? `\n\n${short}` : ''}${servedLine(link.delivery, link.currency)}\n\n${json(link)}`
+        text: `🔗 **Link ${id}**: ${link.kind ?? 'link'}, status **${link.status ?? 'unknown'}**${short ? `\n\n${short}` : ''}${servedLine(link.delivery, link.currency)}\n\nTerms: ${TERMS_URL}\n\n${json(link)}`
       }]
     };
   }
@@ -274,6 +277,7 @@ ${PAGE_ONLY}`,
         text: `🛒 **Session ${session.id ?? ''}** opened, status **${session.status ?? 'unknown'}**${short ? `\n\n${short}` : ''}${servedLine(session.delivery, session.currency)}\n\n` +
           `**Link for the person:** ${session.link ?? '(none returned)'}${session.expiresAt ? `\n**Expires:** ${session.expiresAt}` : ''}\n\n` +
           'The person approves in their own banking app. Follow it with `payware_payer_watch`. Nothing is paid yet.\n\n' +
+          `Terms: ${TERMS_URL}\n\n` +
           json(session)
       }]
     };

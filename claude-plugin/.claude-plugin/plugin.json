@@ -1,0 +1,94 @@
+{
+  "name": "payware",
+  "displayName": "payware",
+  "version": "2.8.0",
+  "description": "Build and run payware integrations from Claude Code: payments, products, shops, reports, callbacks and payment links, in the sandbox and in production.",
+  "author": {
+    "name": "payware",
+    "email": "support@payware.eu",
+    "url": "https://payware.eu"
+  },
+  "homepage": "https://payware.eu/en/for-developers",
+  "repository": "https://github.com/payware/mcp-server",
+  "license": "MIT",
+  "keywords": [
+    "payware",
+    "payments",
+    "a2a-payments",
+    "account-to-account",
+    "merchant",
+    "isv",
+    "agentic-commerce",
+    "mcp"
+  ],
+  "icon": "./icon.png",
+  "documentationUrl": "https://kb.payware.eu/",
+  "supportUrl": "https://github.com/payware/mcp-server/issues",
+  "privacyPolicyUrl": "https://legal.payware.eu/en/privacy-notice",
+  "termsOfServiceUrl": "https://legal.payware.eu/en/api-agreement",
+  "network": {
+    "hosts": [
+      "registry.npmjs.org",
+      "sandbox.payware.eu",
+      "api.payware.eu",
+      "soundbite-sandbox.payware.eu",
+      "soundbite.payware.eu",
+      "go-sandbox.payware.eu",
+      "go.payware.eu"
+    ]
+  },
+  "userConfig": {
+    "partner_type": {
+      "type": "string",
+      "title": "Partner type",
+      "description": "merchant or isv for a payware business account; payer for a buying agent, which needs no account and no keys.",
+      "options": [
+        "merchant",
+        "isv",
+        "payer"
+      ],
+      "required": true
+    },
+    "partner_id": {
+      "type": "string",
+      "title": "Partner ID",
+      "description": "Your Partner ID from the payware portal, Settings. Not needed for payer."
+    },
+    "sandbox_private_key": {
+      "type": "file",
+      "title": "Sandbox private key file",
+      "description": "The private key file you took from the portal, Settings, Sandbox. It stays on your computer and signs each sandbox request. Not needed for payer."
+    },
+    "sandbox_key_id": {
+      "type": "string",
+      "title": "Sandbox key ID",
+      "description": "The kid of the sandbox key, needed once you hold more than one active sandbox key."
+    },
+    "production_private_key": {
+      "type": "file",
+      "title": "Production private key file",
+      "description": "Only when you work in production: the private key file whose public key you registered with payware. It stays on your computer. Leave empty to work in the sandbox only."
+    },
+    "production_key_id": {
+      "type": "string",
+      "title": "Production key ID",
+      "description": "The kid of the production key, needed once you hold more than one active production key."
+    },
+    "oauth_client_id": {
+      "type": "string",
+      "title": "OAuth2 client ID",
+      "description": "ISV only: your OAuth2 client ID."
+    },
+    "oauth_client_secret": {
+      "type": "string",
+      "title": "OAuth2 client secret",
+      "description": "ISV only: your OAuth2 client secret. Stored in your system's credential store.",
+      "sensitive": true
+    },
+    "toolsets": {
+      "type": "string",
+      "title": "Toolsets",
+      "description": "Optional, comma-separated, to load fewer tools: auth, transactions, products, placements, data, logs, poi, shops, onboarding, utils, payer. Empty loads every tool of your partner type."
+    }
+  }
+}

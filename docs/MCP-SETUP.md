@@ -107,6 +107,10 @@ PORT=3000
 
 Example: `PAYWARE_MCP_TOOLSETS=products,placements,shops`. Names are case-insensitive. An unknown name is ignored with a warning on stderr, which MCP clients keep in their server log, and if no name is known every tool loads. A tool outside the chosen toolsets is neither listed nor callable. This is not access control: what a call may do is still decided by payware for your partner account.
 
+## Limiting the partner types
+
+`PAYWARE_ALLOWED_PARTNER_TYPES` names, comma-separated, the partner types an installation may start as; with any other `PAYWARE_PARTNER_TYPE` the server does not start. Unset allows every type. The Claude Code plugin in `claude-plugin/` sets it to `merchant,isv,payer`. A `PAYWARE_*` variable that is empty, or that still holds an unexpanded `${...}` placeholder, counts as unset.
+
 ## Running the payer and the bank against a local server
 
 A buying agent needs no partner ID and no key. Set `PAYWARE_PARTNER_TYPE=payer` and, for a payware server on your machine, `PAYWARE_LINKS_BASE_URL=http://localhost:8080` (the server serves `/links/**` itself). Without that variable the payer uses `https://go-sandbox.payware.eu`, or `https://go.payware.eu` when a tool is called with `useSandbox: false`.

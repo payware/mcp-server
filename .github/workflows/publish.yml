@@ -8,10 +8,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     # id-token lets mcp-publisher prove this workflow runs in the payware GitHub org
-    # (GitHub OIDC), so the MCP Registry listing needs no stored secret.
+    # (GitHub OIDC), so the MCP Registry listing needs no stored secret. contents: write lets the job
+    # move the claude-plugin tag (below).
     permissions:
       id-token: write
-      contents: read
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,6 +60,14 @@ jobs:
             echo "waiting for npm ($i/60)"; sleep 10
           done
           echo "npm did not serve $VERSION with mcpName within 10 minutes"; exit 1
+
+      # The Claude directory lists claude-plugin/ from the claude-plugin tag, not from main. Its
+      # .mcp.json runs @payware/mcp-server at exactly this version, so the tag moves here, once npm
+      # serves the version: a directory install never names a package npm cannot deliver yet.
+      - name: Move the claude-plugin tag to this release
+        run: |
+          git tag -f claude-plugin "$GITHUB_SHA"
+          git push -f origin refs/tags/claude-plugin
 
       - name: Set server.json version from package.json
         run: |

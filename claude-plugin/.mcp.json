@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "payware": {
+      "command": "npx",
+      "args": ["@payware/mcp-server@2.8.0"],
+      "env": {
+        "PAYWARE_ALLOWED_PARTNER_TYPES": "merchant,isv,payer",
+        "PAYWARE_PARTNER_TYPE": "${user_config.partner_type}",
+        "PAYWARE_PARTNER_ID": "${user_config.partner_id}",
+        "PAYWARE_SANDBOX_PRIVATE_KEY_PATH": "${user_config.sandbox_private_key}",
+        "PAYWARE_SANDBOX_KEY_ID": "${user_config.sandbox_key_id}",
+        "PAYWARE_PRODUCTION_PRIVATE_KEY_PATH": "${user_config.production_private_key}",
+        "PAYWARE_PRODUCTION_KEY_ID": "${user_config.production_key_id}",
+        "PAYWARE_OAUTH_CLIENT_ID": "${user_config.oauth_client_id}",
+        "PAYWARE_OAUTH_CLIENT_SECRET": "${user_config.oauth_client_secret}",
+        "PAYWARE_MCP_TOOLSETS": "${user_config.toolsets}"
+      }
+    }
+  }
+}

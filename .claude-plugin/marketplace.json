@@ -1,0 +1,15 @@
+{
+  "name": "payware",
+  "description": "The payware plugin for Claude Code, from payware.",
+  "owner": {
+    "name": "payware",
+    "email": "support@payware.eu"
+  },
+  "plugins": [
+    {
+      "name": "payware",
+      "source": "./claude-plugin",
+      "description": "Build and run payware integrations from Claude Code: payments, products, shops, reports, callbacks and payment links, in the sandbox and in production."
+    }
+  ]
+}
