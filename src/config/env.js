@@ -35,6 +35,51 @@ export function dropUnsetPaywareVariables(env = process.env) {
   return dropped;
 }
 
+/**
+ * The settings of the Claude Code plugin in claude-plugin/, by the user_config key the plugin declares,
+ * and the PAYWARE_ variable each one sets. The Claude directory passes a plugin setting to an MCP server
+ * only as CLAUDE_PLUGIN_OPTION_<KEY> and refuses fixed values in the plugin's .mcp.json, so the plugin's
+ * launch config passes these names and the server reads them here.
+ */
+export const PLUGIN_OPTIONS = Object.freeze({
+  partner_type: 'PAYWARE_PARTNER_TYPE',
+  partner_id: 'PAYWARE_PARTNER_ID',
+  sandbox_private_key: 'PAYWARE_SANDBOX_PRIVATE_KEY_PATH',
+  sandbox_key_id: 'PAYWARE_SANDBOX_KEY_ID',
+  production_private_key: 'PAYWARE_PRODUCTION_PRIVATE_KEY_PATH',
+  production_key_id: 'PAYWARE_PRODUCTION_KEY_ID',
+  oauth_client_id: 'PAYWARE_OAUTH_CLIENT_ID',
+  oauth_client_secret: 'PAYWARE_OAUTH_CLIENT_SECRET',
+  toolsets: 'PAYWARE_MCP_TOOLSETS'
+});
+
+/** The partner types a plugin installation may start as: the payment institution role stays on npm. */
+export const PLUGIN_PARTNER_TYPES = 'merchant,isv,payer';
+
+/** The variable through which the plugin passes the setting with this user_config key. */
+export const pluginOptionVariable = (key) => `CLAUDE_PLUGIN_OPTION_${key.toUpperCase()}`;
+
+/**
+ * When the server was started by the plugin (any CLAUDE_PLUGIN_OPTION_ variable of PLUGIN_OPTIONS is
+ * present), copy each plugin setting to its PAYWARE_ variable, overriding a value from the shell or a
+ * .env file, since the user set it in the plugin, and fix PAYWARE_ALLOWED_PARTNER_TYPES to
+ * PLUGIN_PARTNER_TYPES whatever the environment says. An empty or unexpanded setting is then dropped by
+ * dropUnsetPaywareVariables like any other. Without plugin variables nothing changes.
+ * @param {Object} env - The environment, process.env by default
+ * @returns {boolean} Whether the plugin's settings were applied
+ */
+export function applyPluginOptions(env = process.env) {
+  const keys = Object.keys(PLUGIN_OPTIONS);
+  if (!keys.some((key) => pluginOptionVariable(key) in env)) return false;
+  for (const key of keys) {
+    const name = pluginOptionVariable(key);
+    if (name in env) env[PLUGIN_OPTIONS[key]] = env[name];
+  }
+  env.PAYWARE_ALLOWED_PARTNER_TYPES = PLUGIN_PARTNER_TYPES;
+  return true;
+}
+
+applyPluginOptions();
 dropUnsetPaywareVariables();
 
 // Valid partner types
@@ -233,7 +278,8 @@ export function getPartnerType() {
 
 /**
  * The partner types this installation may start as, from PAYWARE_ALLOWED_PARTNER_TYPES (comma-separated),
- * or null when it is unset, which allows every type. The Claude Code plugin sets it to merchant,isv,payer:
+ * or null when it is unset, which allows every type. A server started by the Claude Code plugin has it set to
+ * merchant,isv,payer by applyPluginOptions:
  * the payment institution role stays available to institutions that install the server from npm. A name
  * that is not a partner type is ignored; a list with no valid name allows nothing, so a typo can never
  * widen what an installation may do.

@@ -120,7 +120,12 @@ been shown at scan time.
 JPY, two for EUR, three for KWD. Parse them with a decimal type; never compare them as strings, and
 never assume two places. \`feeRate\` carries up to six decimals and \`feeFixed\` full stored precision:
 both are informational, and recomputing the fee from them and submitting that at finalize is rejected
-with ERR_FEE_MISMATCH. Echo \`fee\` back unchanged instead.`,
+with ERR_FEE_MISMATCH. Echo \`fee\` back unchanged instead.
+
+💶 **Amounts on a CONFIRMED payment.** \`amount\` is what the payee receives: \`payerAmount\` minus
+\`fee\` (payware's fee, VAT included), so it is lower than the amount the payment was created for.
+\`payeeAmount\` stays the amount requested at creation. Explain the difference as payware's fee, never
+as a discrepancy.`,
   inputSchema: {
     type: "object",
     properties: {

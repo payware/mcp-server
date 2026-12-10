@@ -109,7 +109,7 @@ Example: `PAYWARE_MCP_TOOLSETS=products,placements,shops`. Names are case-insens
 
 ## Limiting the partner types
 
-`PAYWARE_ALLOWED_PARTNER_TYPES` names, comma-separated, the partner types an installation may start as; with any other `PAYWARE_PARTNER_TYPE` the server does not start. Unset allows every type. The Claude Code plugin in `claude-plugin/` sets it to `merchant,isv,payer`. A `PAYWARE_*` variable that is empty, or that still holds an unexpanded `${...}` placeholder, counts as unset.
+`PAYWARE_ALLOWED_PARTNER_TYPES` names, comma-separated, the partner types an installation may start as; with any other `PAYWARE_PARTNER_TYPE` the server does not start. Unset allows every type. A server started by the Claude Code plugin in `claude-plugin/` (which passes its settings as `CLAUDE_PLUGIN_OPTION_*` variables) takes those settings over any `PAYWARE_*` value from the shell or a `.env` file, and allows only `merchant,isv,payer` whatever this variable says. A `PAYWARE_*` variable that is empty, or that still holds an unexpanded `${...}` placeholder, counts as unset.
 
 ## Running the payer and the bank against a local server
 

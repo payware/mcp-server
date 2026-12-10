@@ -4,6 +4,7 @@ import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, p
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
 import { pathSegment } from '../../shared/path-segment.js';
+import { feeLines } from '../../shared/confirmed-amounts.js';
 
 /**
  * Get transaction history from payware API (for completed/expired transactions)
@@ -112,6 +113,14 @@ tells you the shipment is ready, and this call gives you the address to ship to.
 a line: \`tip\` (absent without one) is yours, sent when you created the payment, or the payer's,
 added in their bank where your shop allows tips; \`tipEnteredBy\` (\`MERCHANT\` or \`PAYER\`) says which. The payer paid \`total\` + \`tip\`.
 
+💶 **Amounts on a CONFIRMED payment.** \`amount\` is what you receive: the payer's amount minus
+payware's fee (the Fee Leg, VAT included), so it is lower than the amount the payment was created for.
+\`payerAmount\` is what the payer paid. \`payeeAmount\` is the amount requested when the payment was
+created, before the fee, not what you receive. This read does not return the fee itself; where
+\`payerCurrencyCode\` equals \`currency\`, the fee is \`payerAmount\` minus \`amount\`. On any other
+status nothing was deducted and \`amount\` is the amount requested. Explain a difference between these
+fields as payware's fee, never as a discrepancy.
+
 ⚠️ **Requires Standard or Premium.** This endpoint was ungated until 2026-08-21 and is now on the
 same plan gate as the rest of the transaction surface, so a **Basic** merchant - or an ISV acting on
 behalf of one - now gets **403**. If reading history started failing without a code change, this is
@@ -184,8 +193,8 @@ retry once the window passes. The failure result exposes this as \`error.throttl
 **Transaction Details:**
 - ID: ${result.transaction.transactionId || 'N/A'}
 - Initiated By: ${result.transaction.initiatedBy || 'N/A'}
-- Amount: ${result.transaction.amount ? `${result.transaction.amount} ${result.transaction.currency}` : 'N/A'}
-${result.transaction.paymentMethod ? `- Payment Method: ${result.transaction.paymentMethod}\n` : ''}- Reason: ${result.transaction.reasonL1 || 'N/A'}${result.transaction.reasonL2 ? ` (${result.transaction.reasonL2})` : ''}
+- Amount${result.transaction.status === 'CONFIRMED' ? ' (net to the payee, after payware\'s fee)' : ''}: ${result.transaction.amount ? `${result.transaction.amount} ${result.transaction.currency}` : 'N/A'}
+${feeLines(result.transaction)}${result.transaction.paymentMethod ? `- Payment Method: ${result.transaction.paymentMethod}\n` : ''}- Reason: ${result.transaction.reasonL1 || 'N/A'}${result.transaction.reasonL2 ? ` (${result.transaction.reasonL2})` : ''}
 
 **Parties:**
 - Payee: ${result.transaction.payeeFriendlyName || 'N/A'} (${result.transaction.payeeAccount || 'N/A'})

@@ -9,7 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { withEnv } from './helpers/fake-payware.js';
 import { generateTestKeyPair } from './helpers/keys.js';
 import { stdioExchange, session } from './helpers/stdio-client.js';
-import { dropUnsetPaywareVariables, getAllowedPartnerTypes, getPartnerType } from '../src/config/env.js';
+import { existsSync } from 'node:fs';
+import {
+  applyPluginOptions, dropUnsetPaywareVariables, getAllowedPartnerTypes, getPartnerType,
+  PLUGIN_OPTIONS, PLUGIN_PARTNER_TYPES, pluginOptionVariable
+} from '../src/config/env.js';
 
 /**
  * The Claude Code plugin in claude-plugin/, listed in the Claude directory.
@@ -64,10 +68,18 @@ describe('plugin settings', () => {
     assert.deepEqual(used, declared);
   });
 
-  test('every variable the plugin sets is one the server documents', () => {
+  test('each setting goes to the server as CLAUDE_PLUGIN_OPTION_<KEY>, the only name the directory accepts', () => {
+    for (const [name, key] of placeholders) {
+      assert.equal(name, pluginOptionVariable(key), `${key} must be passed as ${pluginOptionVariable(key)}`);
+    }
+    assert.deepEqual(Object.keys(launch.env).sort(), placeholders.map(([name]) => name).sort(), 'no fixed values in .mcp.json');
+  });
+
+  test('the server maps every setting to a variable it documents', () => {
     const documented = new Set(serverJson.packages[0].environmentVariables.map((v) => v.name));
-    for (const name of Object.keys(launch.env)) {
-      assert.ok(documented.has(name), `${name} is set by the plugin but not documented in server.json`);
+    assert.deepEqual(Object.keys(PLUGIN_OPTIONS).sort(), Object.keys(plugin.userConfig).sort());
+    for (const variable of Object.values(PLUGIN_OPTIONS)) {
+      assert.ok(documented.has(variable), `${variable} is set from the plugin but not documented in server.json`);
     }
   });
 
@@ -75,11 +87,62 @@ describe('plugin settings', () => {
     assert.equal(plugin.userConfig.oauth_client_secret.sensitive, true);
   });
 
-  test('the plugin offers merchant, isv and payer, and the server allows exactly those', () => {
-    const offered = plugin.userConfig.partner_type.options;
-    assert.deepEqual([...offered].sort(), ['isv', 'merchant', 'payer']);
-    assert.deepEqual(launch.env.PAYWARE_ALLOWED_PARTNER_TYPES.split(',').sort(), [...offered].sort());
-    assert.ok(!offered.includes('payment_institution'));
+  test('a plugin installation allows merchant, isv and payer only', () => {
+    assert.deepEqual(PLUGIN_PARTNER_TYPES.split(',').sort(), ['isv', 'merchant', 'payer']);
+  });
+});
+
+describe('the directory\'s rules for an organization that is not Verified', () => {
+  // Fields outside these lists are refused (directory validation, 2026-12-10): the fields Claude Code reads
+  // that this plugin uses, the listing fields only the directory reads, and the extra fields it allows.
+  const PLUGIN_FIELDS = ['name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords',
+    'userConfig', 'icon', 'documentationUrl', 'supportUrl', 'privacyPolicyUrl', 'termsOfServiceUrl',
+    'categories', 'tags', 'contributors', '_comment', '$comment'];
+
+  test('plugin.json has only fields the directory accepts', () => {
+    for (const field of Object.keys(plugin)) {
+      assert.ok(PLUGIN_FIELDS.includes(field), `plugin.json field ${field} would be refused`);
+    }
+  });
+
+  test('a setting is free text: options are refused', () => {
+    for (const [key, setting] of Object.entries(plugin.userConfig)) {
+      assert.equal(setting.options, undefined, `userConfig.${key} must not have options`);
+    }
+  });
+
+  test('the icon is in .claude-plugin/', () => {
+    assert.equal(plugin.icon, './.claude-plugin/icon.png');
+    assert.ok(existsSync(join(root, 'claude-plugin/.claude-plugin/icon.png')));
+  });
+
+  test('the MCP file holds only mcpServers', () => {
+    const mcp = readJson('claude-plugin/.mcp.json');
+    assert.deepEqual(Object.keys(mcp), ['mcpServers']);
+  });
+});
+
+describe('plugin settings reaching the server', () => {
+  test('are copied to the PAYWARE_ variables, override the shell, and fix the allowed types', () => {
+    const env = {
+      CLAUDE_PLUGIN_OPTION_PARTNER_TYPE: 'merchant',
+      CLAUDE_PLUGIN_OPTION_PARTNER_ID: 'TESTPRTN',
+      CLAUDE_PLUGIN_OPTION_TOOLSETS: '${user_config.toolsets}',
+      PAYWARE_PARTNER_ID: 'FROMSHELL',
+      PAYWARE_ALLOWED_PARTNER_TYPES: 'payment_institution'
+    };
+    assert.equal(applyPluginOptions(env), true);
+    assert.equal(env.PAYWARE_PARTNER_TYPE, 'merchant');
+    assert.equal(env.PAYWARE_PARTNER_ID, 'TESTPRTN');
+    assert.equal(env.PAYWARE_ALLOWED_PARTNER_TYPES, PLUGIN_PARTNER_TYPES);
+    dropUnsetPaywareVariables(env);
+    assert.equal(env.PAYWARE_MCP_TOOLSETS, undefined, 'an unexpanded setting counts as unset');
+  });
+
+  test('without plugin variables nothing changes', () => {
+    const env = { PAYWARE_PARTNER_TYPE: 'payment_institution' };
+    assert.equal(applyPluginOptions(env), false);
+    assert.deepEqual(env, { PAYWARE_PARTNER_TYPE: 'payment_institution' });
   });
 });
 

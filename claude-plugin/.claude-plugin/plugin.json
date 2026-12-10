@@ -1,7 +1,6 @@
 {
   "name": "payware",
-  "displayName": "payware",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "description": "Build and run payware integrations from Claude Code: payments, products, shops, reports, callbacks and payment links, in the sandbox and in production.",
   "author": {
     "name": "payware",
@@ -21,32 +20,16 @@
     "agentic-commerce",
     "mcp"
   ],
-  "icon": "./icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://kb.payware.eu/",
   "supportUrl": "https://github.com/payware/mcp-server/issues",
   "privacyPolicyUrl": "https://legal.payware.eu/en/privacy-notice",
   "termsOfServiceUrl": "https://legal.payware.eu/en/api-agreement",
-  "network": {
-    "hosts": [
-      "registry.npmjs.org",
-      "sandbox.payware.eu",
-      "api.payware.eu",
-      "soundbite-sandbox.payware.eu",
-      "soundbite.payware.eu",
-      "go-sandbox.payware.eu",
-      "go.payware.eu"
-    ]
-  },
   "userConfig": {
     "partner_type": {
       "type": "string",
       "title": "Partner type",
-      "description": "merchant or isv for a payware business account; payer for a buying agent, which needs no account and no keys.",
-      "options": [
-        "merchant",
-        "isv",
-        "payer"
-      ],
+      "description": "merchant or isv for a payware business account; payer for a buying agent, which needs no account and no keys. Type one of the three.",
       "required": true
     },
     "partner_id": {

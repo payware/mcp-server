@@ -13,11 +13,16 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.8.1
+
+- **Amounts on a confirmed payment** - the merchant and ISV history and status tools explain that on a CONFIRMED payment `amount` is what the payee receives, `payerAmount` minus payware's fee (VAT included), while `payerAmount` is what the payer paid and `payeeAmount` stays the amount requested at creation. The history read returns no fee, so the history tools now show the payer's amount and the fee, derived exactly from the two amounts where they share a currency. The ISV history no longer prints "Fee: not reported", which that read never reports
+- **The plugin follows the Claude directory's rules** - its settings reach the server as `CLAUDE_PLUGIN_OPTION_*` variables, which the server maps to its own `PAYWARE_*` names, and a server started by the plugin allows only the merchant, ISV and payer roles by itself. The partner type is typed rather than picked from a list, and the icon moved to `claude-plugin/.claude-plugin/`. Nothing changes for an installation from npm
+
 ## What's New in 2.8.0
 
 - **A plugin for Claude Code** - `claude-plugin/` packages this server for Claude Code: install it with `/plugin install payware --marketplace payware/mcp-server` and Claude Code asks for your partner type, Partner ID and key files instead of you editing a configuration. It offers the merchant, ISV and payer roles, in the sandbox and in production, and includes a short skill on working with payware. See [claude-plugin/README.md](claude-plugin/README.md)
 - **The dependency tree ships with the package** - the lock file is now `npm-shrinkwrap.json` and is published, so `npx` and `npm install` get exactly the dependencies the tests ran against. Dependencies updated; `npm audit` reports none vulnerable
-- **`PAYWARE_ALLOWED_PARTNER_TYPES`** - optional, comma-separated: the partner types an installation may start as. Unset allows all; the plugin sets `merchant,isv,payer`. A `PAYWARE_*` variable that is empty or holds an unexpanded `${...}` placeholder now counts as unset
+- **`PAYWARE_ALLOWED_PARTNER_TYPES`** - optional, comma-separated: the partner types an installation may start as. Unset allows all; a server started by the plugin allows only `merchant,isv,payer`. A `PAYWARE_*` variable that is empty or holds an unexpanded `${...}` placeholder now counts as unset
 - **Payment Link Terms** - the payer tools name the [Payment Link Terms](https://legal.payware.eu/en/payment-link-terms), and `payware_payer_read_link` and `payware_payer_create_session` return their address
 
 ## What's New in 2.5.0

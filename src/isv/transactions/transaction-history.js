@@ -4,6 +4,7 @@ import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } 
 import { describeApiError } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
 import { pathSegment } from '../../shared/path-segment.js';
+import { feeLines } from '../../shared/confirmed-amounts.js';
 
 /**
  * Get one completed transaction as an ISV acting on behalf of a merchant.
@@ -95,6 +96,14 @@ shipment is ready; this call gives you the address.
 a line: \`tip\` (absent without one) is the merchant's own, sent when the payment was created, or the
 payer's, added in their bank where the merchant's shop allows tips; \`tipEnteredBy\` (\`MERCHANT\` or \`PAYER\`) says which. The payer paid \`total\` + \`tip\`.
 
+💶 **Amounts on a CONFIRMED payment.** \`amount\` is what the merchant receives: the payer's amount
+minus payware's fee (the Fee Leg, VAT included), so it is lower than the amount the payment was created
+for. \`payerAmount\` is what the payer paid. \`payeeAmount\` is the amount requested when the payment
+was created, before the fee, not what the merchant receives. This read does not return the fee itself;
+where \`payerCurrencyCode\` equals \`currency\`, the fee is \`payerAmount\` minus \`amount\`. On any
+other status nothing was deducted and \`amount\` is the amount requested. Explain a difference between
+these fields as payware's fee, never as a discrepancy.
+
 ⚠️ **The MERCHANT's plan governs, and this endpoint is now gated.** It was ungated until 2026-08-21
 and now requires Standard or Premium, so acting for a **Basic** merchant answers **403**.`,
 
@@ -153,9 +162,8 @@ and now requires Standard or Premium, so acting for a **Basic** merchant answers
 
 **ISV -> Merchant:** ${getPartnerIdSafe()} -> ${params.merchantPartnerId}
 
-- Amount: ${tx.amount ?? 'N/A'} ${tx.currency ?? ''}
-- Fee: ${tx.fee ?? '(not reported - absence means unknown, not zero)'}
-- Type: ${tx.transactionType ?? 'N/A'}
+- Amount${tx.status === 'CONFIRMED' ? ' (net to the merchant, after payware\'s fee)' : ''}: ${tx.amount ?? 'N/A'} ${tx.currency ?? ''}
+${feeLines(tx)}- Type: ${tx.transactionType ?? 'N/A'}
 - Payment method: ${tx.paymentMethod ?? 'N/A'}
 - Status message: ${tx.statusMessage ?? 'N/A'}
 - Created: ${tx.created ?? 'N/A'}
