@@ -1,6 +1,6 @@
 {
   "name": "payware",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "description": "Build and run payware integrations from Claude Code: payments, products, shops, reports, callbacks and payment links, in the sandbox and in production.",
   "author": {
     "name": "payware",

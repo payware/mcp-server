@@ -22,6 +22,7 @@ import {
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { buildDownloadExportTool } from '../../shared/data/download-export.js';
 import { CHANGES, CREATES, READS } from '../../shared/tool-annotations.js';
+import { reportCredentialsError } from '../../shared/data/report-credentials.js';
 
 /**
  * Whose data a report covers, for an ISV (server DataRetrievalService and ReportService, 2026-11-11;
@@ -49,7 +50,7 @@ function resolveISVReportAuth(args) {
   const isvPartnerId = args.isvPartnerId || getPartnerIdSafe();
   const privateKey = args.privateKey || getPrivateKeySafe(false); // reports run on production only
   if (!isvPartnerId || !privateKey) {
-    throw new Error("ISV Partner ID and private key are required. Set PAYWARE_PARTNER_ID and environment-specific private key variables or provide them as parameters.");
+    throw reportCredentialsError('isv');
   }
   const { merchantPartnerId, oauth2Token } = args;
   if (!merchantPartnerId !== !oauth2Token) {

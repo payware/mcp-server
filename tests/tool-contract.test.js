@@ -163,6 +163,9 @@ describe('tool contract', () => {
       // tip is the payment's tip, carried beside items (spec 24.1): the merchant's own or the payer's,
       // and tipEnteredBy says which (review D15, 2026-11-17).
       merchant_only: ['productId', 'placementId', 'sessionId', 'items', 'tip', 'tipEnteredBy'],
+      // The merchant's simulator reads the payment when given only its id (2.8.2), so it says where;
+      // the ISV's would need the merchant's OAuth2 token to read it and builds an example instead.
+      merchant: ['useSandbox'],
       // Merchants receive TRANSACTION_FINALIZED only. Financial institutions receive that AND
       // TRANSACTION_PROCESSED, which carries the participants, the reason lines and the processing
       // window - so the FI simulator needs the fields to build both payloads, and a callbackType to
@@ -492,8 +495,9 @@ describe('annotations', () => {
 
   test('a tool is annotated the same in every role, unless declared', () => {
     // download_export is one definition for all three roles now (shared/data/download-export.js),
-    // saveToFile included, so nothing is declared.
-    const DECLARED = {};
+    // saveToFile included. The merchant's callback simulator reads the payment it is given (2.8.2);
+    // the ISV's and the institution's build an example locally, so the merchant's is declared.
+    const DECLARED = { payware_operations_simulate_callback: ['merchant'] };
     const byName = new Map();
     for (const role of ROLES) {
       for (const tool of role.tools) {

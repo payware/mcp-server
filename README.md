@@ -13,6 +13,11 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.8.2
+
+- **The callback simulator shows your own payment** - given only a transaction id, with your keys configured, `payware_operations_simulate_callback` (merchant) reads that payment from payware and builds its callback from the real figures: a final payment's own status, amount, fee and tip from the transaction history, a pending one as it would finalize. It used to answer with built-in defaults (amount 57.60, fee 0.00) that looked like the payment's. With figures given, or without keys, it still builds an example, now labelled as one, whose fee agrees with its own fixed fee and rate. The ISV simulator says its figures are an example
+- **Report tools say why they need a production key** - reports run in production only, as payware's sandbox has none; the report tools now say so and name the plugin's Production private key file setting, instead of an environment variable
+
 ## What's New in 2.8.1
 
 - **Amounts on a confirmed payment** - the merchant and ISV history and status tools explain that on a CONFIRMED payment `amount` is what the payee receives, `payerAmount` minus payware's fee (VAT included), while `payerAmount` is what the payer paid and `payeeAmount` stays the amount requested at creation. The history read returns no fee, so the history tools now show the payer's amount and the fee, derived exactly from the two amounts where they share a currency. The ISV history no longer prints "Fee: not reported", which that read never reports
@@ -389,7 +394,7 @@ Get status of ACTIVE transactions only. For completed/finalized transactions use
 - `privateKey` (required): Private key for JWT signing
 
 #### `payware_operations_simulate_callback`
-Simulate callback scenarios for testing.
+Simulate callback scenarios for testing. For a merchant, given only a transaction id with keys configured, it reads that payment and builds the callback from its real figures; with `amount`, `fee` or `items`, or without keys, it builds an example, labelled as one. It sends no callback.
 
 **Parameters:**
 - `transactionId` (required): Transaction ID

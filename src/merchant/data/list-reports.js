@@ -1,6 +1,7 @@
 import { listReports } from '../../shared/data/data-api.js';
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { READS } from '../../shared/tool-annotations.js';
+import { reportCredentialsError } from '../../shared/data/report-credentials.js';
 
 /**
  * List all available reports tool for merchants
@@ -32,7 +33,7 @@ export const listReportsTool = {
     } = args;
 
     if (!partnerId || !privateKey) {
-      throw new Error("Partner ID and private key are required. Set PAYWARE_PARTNER_ID and PAYWARE_PRODUCTION_PRIVATE_KEY_PATH environment variables or provide them as parameters.");
+      throw reportCredentialsError();
     }
 
     try {

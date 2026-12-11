@@ -23,7 +23,9 @@ export const simulateCallbackTool = {
 
 **Local only - this makes no API call.** payware has no endpoint that triggers a callback on demand,
 so nothing here reaches the network. What you get back is the exact payload shape a real
-TRANSACTION_FINALIZED callback carries, which is what a handler needs in order to be written.
+TRANSACTION_FINALIZED callback carries, which is what a handler needs in order to be written. The figures are an
+example built from what you pass and the tool's defaults, never a merchant's real payment: pass a real
+payment's amount and fee (from the transaction history) to see its callback.
 
 **Where the callback goes.** A transaction you create on a merchant's behalf calls back to the
 \`callbackUrl\` you give when creating it; a POI sale calls back to the POI's \`callbackUrl\`. Both are
@@ -186,7 +188,9 @@ A payment from a product, a placement, a purchase session, or one created with l
         type: 'text',
         text: `🔔 **Simulated Callback Payload**${merchantPartnerId ? ` (ISV ${getPartnerIdSafe()} -> Merchant ${merchantPartnerId})` : ''}
 
-This is what payware would POST to the transaction's (or POI's) \`callbackUrl\`. No request was made.
+This is the shape payware would POST to the transaction's (or POI's) \`callbackUrl\`. No request was made.
+
+**Example figures, not read from payware:** amount, fee and the rest are what you passed and the tool's defaults. To see a real payment's figures, read it with \`payware_operations_get_transaction_history\` (or \`payware_operations_get_transaction_status\` while it is pending) and pass its amount and fee here.
 
 \`\`\`json
 ${JSON.stringify(payload, null, 2)}

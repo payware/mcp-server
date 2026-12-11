@@ -2,6 +2,11 @@
  * Simulate callback scenarios for testing
  */
 import { LINE_TYPES } from '../../shared/transaction-items.js';
+import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
+import { apiErrorResult } from '../../shared/api-errors.js';
+import { decimalDifference } from '../../shared/confirmed-amounts.js';
+import { getTransactionStatus } from './get-status.js';
+import { getTransactionHistory } from './transaction-history.js';
 
 /** The VAT inside a fee, present exactly when the fee is, as the server does: zero at the fee's scale unless given. */
 export function feeVatFor(fee, feeVat) {
@@ -81,7 +86,7 @@ export function sumAmounts(items) {
  * @param {Object} options - Additional options
  * @returns {Object} Mock callback payload
  */
-import { LOCAL } from '../../shared/tool-annotations.js';
+import { READS } from '../../shared/tool-annotations.js';
 
 export function generateMockCallback(transactionId, status = 'CONFIRMED', options = {}) {
   const {
@@ -113,7 +118,10 @@ export function generateMockCallback(transactionId, status = 'CONFIRMED', option
     // with no recorded fee. That is deliberately distinguishable from a genuine "0.00".
     fee: feeOverride = undefined,
     // The VAT inside fee (split fee model): present exactly when fee is, zero when none applies.
-    feeVat: feeVatOverride = undefined
+    feeVat: feeVatOverride = undefined,
+    // The payment's own moments, when the payload is built from a real payment.
+    created = undefined,
+    finalized = undefined
   } = options;
 
   // A payment's lines decide its money, as on the server (TransactionCallbackEnrichment, TransactionService): total is
@@ -140,6 +148,10 @@ export function generateMockCallback(transactionId, status = 'CONFIRMED', option
   }
   if (feeOverride !== undefined) {
     fee = feeOverride;
+  } else if (!lines && payerAmount === null && payeeAmount === null && feeFixed && feeRate) {
+    // An example with no fee given charges what its own fixed fee and rate come to, so the payload
+    // does not contradict itself: it used to say fee 0.00 beside 0.1000 + 1.5% (found 2026-12-11).
+    fee = (parseFloat(feeFixed) + transactionAmount * parseFloat(feeRate)).toFixed(2);
   }
 
   if (lines) {
@@ -180,9 +192,9 @@ export function generateMockCallback(transactionId, status = 'CONFIRMED', option
     status,
     ...(statusMessage !== null && statusMessage !== undefined && { statusMessage }),
     ...(paymentMethod && { paymentMethod }),
-    created: currentTime - 300000, // Created 5 minutes ago (milliseconds)
+    created: created ?? currentTime - 300000, // an example was created 5 minutes ago (milliseconds)
     // Absent on EXPIRED: the expiry sweep transitions status in bulk and sets no finalized moment.
-    ...(status !== 'EXPIRED' && { finalized: currentTime })
+    ...(status !== 'EXPIRED' && { finalized: finalized ?? currentTime })
   };
   
   // Add status-specific statusMessage
@@ -224,6 +236,89 @@ export function generateMockCallback(transactionId, status = 'CONFIRMED', option
 }
 
 /**
+ * The payment itself, when the tool can read it: a pending payment from GET /transactions/{id}, a
+ * final one from GET /transactions-history/{id} (the pending read answers 404 once a payment is final).
+ * Returns { source, transaction }, or { error } with a tool result to return as it is.
+ */
+export async function readPaymentForCallback({ transactionId, partnerId, privateKey, useSandbox, status: statusRead = getTransactionStatus, history: historyRead = getTransactionHistory }) {
+  const pending = await statusRead({ transactionId, partnerId, privateKey, useSandbox });
+  if (pending.success) {
+    return { source: 'pending', transaction: pending.transaction };
+  }
+  if (pending.error?.status !== 404) {
+    return { error: pending };
+  }
+  const final = await historyRead({ transactionId, partnerId, privateKey, useSandbox });
+  if (final.success) {
+    return { source: 'history', transaction: final.transaction };
+  }
+  return { error: final, notFound: final.error?.status === 404 };
+}
+
+/**
+ * The options generateMockCallback needs to build the callback a real payment sends, and the notes
+ * that say which figures the read could not give. A final payment's callback is the one it sent, so
+ * its own status wins; a pending one is shown as it would finalize with `status`.
+ */
+export function callbackOptionsFromPayment(source, t, status) {
+  const notes = [];
+  const passThrough = {
+    currency: t.currency,
+    statusMessage: t.statusMessage ?? undefined,
+    paymentMethod: t.paymentMethod ?? null,
+    passbackParams: t.passbackParams ?? null,
+    poiId: t.poiId ?? null,
+    productId: t.productId ?? null,
+    placementId: t.placementId ?? null,
+    sessionId: t.sessionId ?? null,
+    items: Array.isArray(t.items) && t.items.length > 0 ? t.items : null,
+    tip: t.tip ?? null,
+    tipEnteredBy: t.tipEnteredBy ?? null,
+    created: t.created ?? undefined
+  };
+  if (source === 'history') {
+    const finalStatus = t.status;
+    if (status && status !== finalStatus) {
+      notes.push(`The payment is already ${finalStatus}, so this is the callback it sent, not a ${status} one. Pass amount and fee to build an example with another status.`);
+    }
+    const fee = finalStatus === 'CONFIRMED' && t.payerAmount && t.amount && (!t.payerCurrencyCode || t.payerCurrencyCode === t.currency)
+      ? decimalDifference(t.payerAmount, t.amount) : null;
+    notes.push('The transaction history does not report feeVat, feeFixed or feeRate, so they are left out here; the real callback carries them whenever the payment has a fee configuration.');
+    return {
+      status: finalStatus,
+      notes,
+      statusMessage: t.statusMessage ?? null,
+      dropFeeVat: true,
+      options: { ...passThrough, items: null, amount: t.amount, fee, feeFixed: null, feeRate: null, finalized: t.finalized ?? undefined }
+    };
+  }
+  const finalStatus = status || 'CONFIRMED';
+  const processed = t.fee !== undefined && t.fee !== null;
+  if (!processed) {
+    notes.push('The payer\'s bank has not processed this payment yet, so payware has not worked out its fee: fee is left out, and on CONFIRMED the real amount will be this amount less the fee.');
+  } else {
+    notes.push(`Shown as the payment would finalize with ${finalStatus}; it is still pending.`);
+  }
+  const gross = t.amount;
+  const amount = passThrough.items ? undefined
+    : finalStatus === 'CONFIRMED' && processed ? decimalDifference(gross, String(t.fee)) : gross;
+  return {
+    status: finalStatus,
+    notes,
+    statusMessage: t.statusMessage ?? null,
+    dropFeeVat: false,
+    options: {
+      ...passThrough,
+      amount,
+      fee: processed ? String(t.fee) : null,
+      feeVat: t.feeVat ?? undefined,
+      feeFixed: t.feeFixed ?? null,
+      feeRate: t.feeRate ?? null
+    }
+  };
+}
+
+/**
  * Simulate callback delivery
  * @param {string} callbackUrl - URL to send callback to
  * @param {Object} payload - Callback payload
@@ -257,8 +352,15 @@ export async function simulateCallbackDelivery(callbackUrl, payload) {
  */
 export const simulateCallbackTool = {
   name: "payware_operations_simulate_callback",
-  annotations: LOCAL,
+  annotations: READS,
   description: `Simulate callback scenarios for testing webhook handling.
+
+**Your own payment, or an example.** Give only a \`transactionId\` (no \`amount\`, \`fee\` or \`items\`) with your
+keys configured and the tool reads that payment from payware and builds the callback from its real figures: a
+final payment's own status, amount, fee and tip from the transaction history, a pending one as it would finalize
+with \`status\`, from its current state. Give \`amount\`, \`fee\` or \`items\`, or run it without keys, and it builds
+an example from what you pass and its defaults, labelled as an example. Either way no callback is sent: payware
+has no endpoint that triggers one.
 
 Generates the payload a merchant's \`callbackUrl\` actually receives, so a handler can be built and
 tested against the real shape. Four properties of that shape are easy to get wrong:
@@ -359,7 +461,12 @@ TRANSACTION_PROCESSED, which merchants do not receive).`,
       },
       items: CALLBACK_ITEMS_PROPERTY,
       tip: CALLBACK_TIP_PROPERTY,
-      tipEnteredBy: CALLBACK_TIP_ENTERED_BY_PROPERTY
+      tipEnteredBy: CALLBACK_TIP_ENTERED_BY_PROPERTY,
+      useSandbox: {
+        type: "boolean",
+        description: "Where to read the payment when the tool reads it (only a transactionId given, keys configured): sandbox by default",
+        default: true
+      }
     },
     required: ["transactionId"],
     additionalProperties: false
@@ -388,17 +495,36 @@ TRANSACTION_PROCESSED, which merchants do not receive).`,
       sessionId,
       items,
       tip,
-      tipEnteredBy
+      tipEnteredBy,
+      useSandbox = true
     } = args;
     
     if (!transactionId) {
       throw new Error("Transaction ID is required");
     }
     
-    // Generate mock callback payload
+    // The payment itself when the caller gave no figures and the keys to read it (found 2026-12-11: a real
+    // payment of 42.90 with a 0.52 fee came back as 57.60 with a fee of 0.00). Anything else is an example.
+    const partnerId = getPartnerIdSafe();
+    const privateKey = getPrivateKeySafe(useSandbox);
+    const givesFigures = [amount, fee, items].some(v => v !== undefined);
+    let fromPayment = null;
+    if (!givesFigures && partnerId && privateKey) {
+      const read = await readPaymentForCallback({ transactionId, partnerId, privateKey, useSandbox });
+      if (read.error) {
+        const e = read.error.error || {};
+        const where = useSandbox ? 'sandbox' : 'production';
+        const text = read.notFound
+          ? `❌ **No payment ${transactionId} in ${where}**\n\npayware knows no payment with this id for your account in ${where}. Check the id and the environment (useSandbox), or pass amount and fee to build an example callback.`
+          : `❌ **Could not read payment ${transactionId}**\n\n- Message: ${e.message || 'N/A'}\n- Status: ${e.status || 'N/A'}\n- Code: ${e.errorCode || 'N/A'}\n\nPass amount and fee to build an example callback without reading the payment.`;
+        return { content: [{ type: "text", text }], isError: true };
+      }
+      fromPayment = { source: read.source, ...callbackOptionsFromPayment(read.source, read.transaction, args.status) };
+    }
+    
     let payload;
     try {
-      payload = generateMockCallback(transactionId, status, {
+      payload = fromPayment ? generateMockCallback(transactionId, fromPayment.status, fromPayment.options) : generateMockCallback(transactionId, status, {
         amount,
         currency,
         fee,
@@ -418,6 +544,14 @@ TRANSACTION_PROCESSED, which merchants do not receive).`,
     } catch (error) {
       return { content: [{ type: "text", text: `❌ **Callback Simulation Refused**\n\n${error.message}` }], isError: true };
     }
+    if (fromPayment?.dropFeeVat) {
+      delete payload.feeVat;
+    }
+    if (fromPayment && fromPayment.statusMessage === null) {
+      // The generator gives every example a status message; a real payment without one sends none.
+      delete payload.statusMessage;
+    }
+    const shownStatus = fromPayment ? fromPayment.status : status;
     
     // Simulate callback delivery if URL provided
     let deliveryResult = null;
@@ -433,7 +567,10 @@ TRANSACTION_PROCESSED, which merchants do not receive).`,
       'CANCELLED': '🚫'
     };
     
-    const statusEmoji = statusEmojis[status] || '❓';
+    const statusEmoji = statusEmojis[shownStatus] || '❓';
+    const origin = fromPayment
+      ? `**Built from payment ${transactionId} as payware holds it** (${fromPayment.source === 'history' ? 'final, from the transaction history' : 'pending, from its current state'}).${fromPayment.notes.length ? '\n' + fromPayment.notes.map(n => `- ${n}`).join('\n') : ''}`
+      : `**Example figures, not read from payware.** ${givesFigures ? 'Built from the figures you passed and the tool\'s defaults.' : 'No keys are configured to read the payment, so amount, fee and the rest are the tool\'s defaults.'} Give only the transaction id with your keys configured to see the callback of your own payment.`;
     
     return {
       content: [{
@@ -441,9 +578,11 @@ TRANSACTION_PROCESSED, which merchants do not receive).`,
         text: `🔄 **Callback Simulation Complete**
 
 **Transaction:** ${transactionId}
-**Simulated Status:** ${statusEmoji} ${status}
+**Simulated Status:** ${statusEmoji} ${shownStatus}
 
-**Mock Callback Payload:**
+${origin}
+
+**Callback Payload:**
 \`\`\`json
 ${JSON.stringify(payload, null, 2)}
 \`\`\`

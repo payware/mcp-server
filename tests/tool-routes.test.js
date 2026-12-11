@@ -55,6 +55,7 @@ const ROUTES = {
   payware_utils_format_request: null,
   payware_utils_server_info: null,
   payware_utils_format_json_deterministic: null,
+  // Local for the ISV and the institution; the merchant's reads the payment (ROLE_ROUTES).
   payware_operations_simulate_callback: null,
   payware_logs_download_url: null,
 
@@ -264,7 +265,17 @@ function argsFor(tool) {
   return { ...args, ...EXTRA_ARGS[tool.name] };
 }
 
-const routesOf = name => (ROUTES[name] === null ? [] : [ROUTES[name]].flat());
+/**
+ * Where one role's tool calls something another role's tool of the same name does not. The merchant's
+ * callback simulator reads the payment when given only its id (2.8.2); the ISV's and the institution's
+ * build an example and stay local.
+ */
+const ROLE_ROUTES = {
+  'merchant/payware_operations_simulate_callback': `GET /api/transactions/${TX}`
+};
+
+const routeOf = (role, name) => (`${role}/${name}` in ROLE_ROUTES ? ROLE_ROUTES[`${role}/${name}`] : ROUTES[name]);
+const routesOf = (role, name) => (routeOf(role, name) === null ? [] : [routeOf(role, name)].flat());
 
 /** The host a tool's requests go to: soundbite or API, sandbox or production. */
 function hostFor(name, useSandbox) {
@@ -306,9 +317,9 @@ describe('every tool reaches the route the server has', () => {
   });
 
   test('every tool that calls payware lets the caller choose the environment, except the production-only reports', () => {
-    const without = ROLES.flatMap(r => r.tools)
-      .filter(t => ROUTES[t.name] !== null && !PRODUCTION_ONLY(t.name) && !('useSandbox' in t.inputSchema.properties))
-      .map(t => t.name);
+    const without = ROLES.flatMap(r => r.tools.map(t => ({ role: r.name, t })))
+      .filter(({ role, t }) => routeOf(role, t.name) !== null && !PRODUCTION_ONLY(t.name) && !('useSandbox' in t.inputSchema.properties))
+      .map(({ t }) => t.name);
     assert.deepEqual([...new Set(without)], []);
   });
 
@@ -326,7 +337,7 @@ describe('every tool reaches the route the server has', () => {
 
               const host = hostFor(tool.name, useSandbox);
               assert.deepEqual(payware.requests().map(r => `${r.host} ${r.method} ${r.path}`),
-                routesOf(tool.name).map(route => `${host} ${route}`));
+                routesOf(role.name, tool.name).map(route => `${host} ${route}`));
               assertWire(tool, args);
 
               // The annotations must agree with the route. A route-less tool is local; a read-only one
@@ -334,7 +345,7 @@ describe('every tool reaches the route the server has', () => {
               // anything that PATCHes, PUTs or DELETEs overwrites or removes, which is what
               // destructiveHint is for.
               const hints = tool.annotations;
-              const routes = routesOf(tool.name);
+              const routes = routesOf(role.name, tool.name);
               if (routes.length === 0) {
                 assert.deepEqual([hints.readOnlyHint, hints.openWorldHint], [true, false], 'a local tool is read-only and closed-world');
               } else {
@@ -369,7 +380,7 @@ describe('every tool reaches the route the server has', () => {
     for (const role of ROLES) {
       describe(role.name, () => {
         for (const tool of role.tools) {
-          if (ROUTES[tool.name] === null) continue;
+          if (routeOf(role.name, tool.name) === null) continue;
           test(tool.name, async () => {
             payware.reset();
             // The first request on any host is refused, as payware refuses a field it does not accept.

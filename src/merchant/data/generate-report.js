@@ -1,6 +1,7 @@
 import { generateReport, REPORT_TYPES, LOCALES, PERIOD_PROPERTY } from '../../shared/data/data-api.js';
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { CREATES } from '../../shared/tool-annotations.js';
+import { reportCredentialsError } from '../../shared/data/report-credentials.js';
 
 /**
  * Generate report tool for merchants
@@ -90,7 +91,7 @@ are outside the Basic plan entirely.`,
     } = args;
 
     if (!partnerId || !privateKey) {
-      throw new Error("Partner ID and private key are required. Set PAYWARE_PARTNER_ID and PAYWARE_PRODUCTION_PRIVATE_KEY_PATH environment variables or provide them as parameters.");
+      throw reportCredentialsError();
     }
 
     // No local date requirement: the server turns a period preset into dates in the caller's zone, and no

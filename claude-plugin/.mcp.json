@@ -2,7 +2,7 @@
   "mcpServers": {
     "payware": {
       "command": "npx",
-      "args": ["@payware/mcp-server@2.8.1"],
+      "args": ["@payware/mcp-server@2.8.2"],
       "env": {
         "CLAUDE_PLUGIN_OPTION_PARTNER_TYPE": "${user_config.partner_type}",
         "CLAUDE_PLUGIN_OPTION_PARTNER_ID": "${user_config.partner_id}",

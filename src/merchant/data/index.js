@@ -22,6 +22,7 @@ import { listReportsTool } from './list-reports.js';
 import { getReportRequestsTool } from './get-report-requests.js';
 import { getExportListTool } from './get-export-list.js';
 import { ADDS, CHANGES, READS } from '../../shared/tool-annotations.js';
+import { reportCredentialsError } from '../../shared/data/report-credentials.js';
 
 /**
  * Get export status tool for merchants
@@ -58,7 +59,7 @@ export const getExportStatusTool = {
     } = args;
 
     if (!partnerId || !privateKey) {
-      throw new Error("Partner ID and private key are required. Set PAYWARE_PARTNER_ID and environment-specific private key variables or provide them as parameters.");
+      throw reportCredentialsError();
     }
 
     try {
@@ -134,7 +135,7 @@ export const downloadExportTool = buildDownloadExportTool({
     const partnerId = args.partnerId || getPartnerIdSafe();
     const privateKey = args.privateKey || getPrivateKeySafe(false);
     if (!partnerId || !privateKey) {
-      throw new Error("Partner ID and private key are required. Set PAYWARE_PARTNER_ID and PAYWARE_PRODUCTION_PRIVATE_KEY_PATH environment variables or provide them as parameters.");
+      throw reportCredentialsError();
     }
     return { partnerId, privateKey };
   }
@@ -175,7 +176,7 @@ export const cancelReportTool = {
     } = args;
 
     if (!partnerId || !privateKey) {
-      throw new Error("Partner ID and private key are required. Set PAYWARE_PARTNER_ID and environment-specific private key variables or provide them as parameters.");
+      throw reportCredentialsError();
     }
 
     try {
@@ -246,7 +247,7 @@ export const cancelExportTool = {
     } = args;
 
     if (!partnerId || !privateKey) {
-      throw new Error("Partner ID and private key are required. Set PAYWARE_PARTNER_ID and environment-specific private key variables or provide them as parameters.");
+      throw reportCredentialsError();
     }
 
     try {
