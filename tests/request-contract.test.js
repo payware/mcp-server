@@ -751,7 +751,7 @@ describe('ISV invitations', () => {
   test('creates at POST /isv/invitations', async () => {
     const { createInvitation } = await import('../src/isv/invitations/index.js');
     server.respondWith(201, {
-      invitationId: 42, status: 'PENDING', type: 'REGISTRATION',
+      invitationId: 42, status: 'PENDING', type: null,
       email: 'merchant@example.com', invitationLink: 'https://my.payware.eu/invitation?t=abc'
     });
 
@@ -766,6 +766,17 @@ describe('ISV invitations', () => {
     assert.equal(req.json.email, 'merchant@example.com');
     assert.equal(req.json.companyName, 'ACME Ltd');
     assert.equal(req.contentHashMatches, true);
+  });
+
+  test('the create tool does not present a type the server withholds while pending', async () => {
+    // Server: type is always null in the create response and while the invitation is pending, so that
+    // creating one does not reveal whether an email has a payware account (8.13 Q6). The tool used to
+    // print "Type: null (existing merchant - they only authorize you)".
+    const { createInvitationTool } = await import('../src/isv/invitations/index.js');
+    const result = await asIsv(() => createInvitationTool.handler({ email: 'merchant@example.com' }));
+    const out = result.content[0].text;
+    assert.match(out, /Type: shown once the merchant completes the invitation/);
+    assert.doesNotMatch(out, /existing merchant|null/);
   });
 
   test('drops empty optional fields rather than sending blanks', async () => {

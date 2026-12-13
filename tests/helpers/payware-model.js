@@ -52,7 +52,10 @@ export const IDS = {
   CAMPAIGN: 'cp12345678',
   PLACEMENT: 'pl12345678',
   RULE: 17,
-  RECOGNITION: 'rc12345678'
+  RECOGNITION: 'rc12345678',
+  // An institution's introduction and one of its confirmation requests (InstitutionIntroductionApiController).
+  INTRODUCTION: 1024,
+  CONFIRMATION: 77
 };
 
 /**
@@ -182,6 +185,20 @@ const API_ROUTES = [
   ['GET', `/api/isv/invitations/${SEG}`, 'getInvitation', 'isv'],
   ['DELETE', `/api/isv/invitations/${SEG}`, 'cancelInvitation', 'isv'],
   ['GET', '/api/isv/reference/(legal-forms|business-activities|currencies|languages|jurisdictions)', 'reference', 'isv'],
+
+  // Merchant introductions (InstitutionIntroductionApiController, ApiTier.FI). /confirmations before /{id}.
+  ['POST', '/api/introductions', 'createIntroduction', 'fi'],
+  ['GET', '/api/introductions', 'listIntroductions', 'fi'],
+  ['POST', '/api/introductions/batch', 'createIntroductionsBatch', 'fi'],
+  ['GET', '/api/introductions/confirmations', 'listIntroductionConfirmations', 'fi'],
+  ['GET', `/api/introductions/${SEG}`, 'getIntroduction', 'fi'],
+  ['DELETE', `/api/introductions/${SEG}`, 'cancelIntroduction', 'fi'],
+  ['POST', `/api/introductions/${SEG}/link`, 'reissueIntroductionLink', 'fi'],
+  ['POST', `/api/introductions/${SEG}/account-confirmations`, 'confirmIntroductionAccount', 'fi'],
+  ['POST', `/api/introductions/${SEG}/representative-confirmation`, 'confirmIntroductionRepresentative', 'fi'],
+  ['POST', `/api/introductions/(account|representative)-confirmations/${SEG}/decline`, 'declineIntroductionConfirmation', 'fi'],
+  ['POST', `/api/introductions/(account|representative)-confirmations/${SEG}/withdraw`, 'withdrawIntroductionConfirmation', 'fi'],
+  ['POST', `/api/introductions/${SEG}/sandbox-registration`, 'simulateIntroductionRegistration', 'fi'],
 
   ['POST', '/oauth2/tokens', 'requestToken', 'isv'],
   ['GET', '/oauth2/tokens', 'listTokens', 'isv'],
@@ -414,11 +431,13 @@ export class PaywareModel {
    * @param {'api'|'soundbite'} options.host
    * @param {'sandbox'|'production'} options.environment
    * @param {string} options.publicKey this environment's public key
+   * @param {string} [options.introductionsPublicKey] the institution's introductions key in this environment
    */
-  constructor({ host, environment, publicKey }) {
+  constructor({ host, environment, publicKey, introductionsPublicKey = null }) {
     this.host = host;
     this.environment = environment;
     this.publicKey = publicKey;
+    this.introductionsPublicKey = introductionsPublicKey;
     this.reset();
   }
 
@@ -494,9 +513,16 @@ export class PaywareModel {
   #authenticate(req, route, isMultipart) {
     const header = req.headers.authorization || '';
     if (!header.startsWith('Bearer ')) return { refusal: err(401, 'ERR_MISSING_AUTH_HEADER') };
+    // A token with scope "introductions" is signed with the institution's introductions key and may call only
+    // /api/introductions/** (OncePerRequestPaywareAuthorizationFilter, IntroductionRequests): checked before the
+    // signature, verified against the introductions key, never the main key; a misuse is 401
+    // ERR_INTRODUCTIONS_KEY_REQUIRED (AuthError.of(IntroductionsTokenScopeException)).
+    const introductionsScope = jwt.decode(header.slice(7))?.scope === 'introductions';
+    if (introductionsScope && !/^\/api\/introductions(\/|$)/.test(req.path)) return { refusal: err(401, 'ERR_INTRODUCTIONS_KEY_REQUIRED') };
+    if (introductionsScope && !this.introductionsPublicKey) return { refusal: err(401, 'ERR_INTRODUCTIONS_KEY_REQUIRED') };
     let decoded;
     try {
-      decoded = jwt.verify(header.slice(7), this.publicKey, { algorithms: ['RS256'], complete: true, clockTolerance: 5 });
+      decoded = jwt.verify(header.slice(7), introductionsScope ? this.introductionsPublicKey : this.publicKey, { algorithms: ['RS256'], complete: true, clockTolerance: 5 });
     } catch {
       // Another environment's key, a tampered token, or no token at all.
       return { refusal: err(401, 'ERR_INVALID_SIGNATURE') };
@@ -526,6 +552,10 @@ export class PaywareModel {
       if (!grant || grant.isv !== p.iss || grant.merchant !== p.aud || grant.status !== 'GRANTED') return { refusal: err(401, 'ERR_INVALID_TOKEN') };
       caller = { partnerId: p.aud, type: 'merchant', isv: p.iss };
     }
+
+    // A scope token is a bank's own token, never on behalf of anyone.
+    if (introductionsScope && (caller.type !== 'payment_institution' || caller.isv)) return { refusal: err(401, 'ERR_INTRODUCTIONS_KEY_REQUIRED') };
+    caller.introductionsScope = introductionsScope;
 
     // Api-Version on /api; /oauth2 does not ask for one.
     if (!oauth2 && req.headers['api-version'] !== '1') return { refusal: err(400, 'ERR_UNSUPPORTED_API_VERSION') };
@@ -728,6 +758,34 @@ export class PaywareModel {
         if (!grant || grant.isv !== caller.partnerId) return err(404, 'ERR_TOKEN_NOT_FOUND');
         return null;
       }
+      case 'createIntroduction':
+        return introductionRefusal(body, caller);
+      case 'createIntroductionsBatch': {
+        // An empty batch or one over 100 rows is a bare 400 (ResponseStatusException); a pre-confirmed row needs the key.
+        if (!Array.isArray(req.json) || req.json.length === 0 || req.json.length > 100) return err(400, 'ERR_BAD_REQUEST');
+        if (req.json.some(preConfirmed) && !caller.introductionsScope) return err(403, 'ERR_INTRODUCTIONS_KEY_REQUIRED');
+        return null;
+      }
+      case 'getIntroduction':
+      case 'cancelIntroduction':
+      case 'reissueIntroductionLink':
+        return Number(route.params[0]) === IDS.INTRODUCTION ? null : err(404, 'ERR_INVITATION_NOT_FOUND');
+      case 'simulateIntroductionRegistration':
+        // Sandbox profile only: production has no such endpoint.
+        if (this.environment !== 'sandbox') return err(404, 'ERR_RESOURCE_NOT_FOUND');
+        return Number(route.params[0]) === IDS.INTRODUCTION ? null : err(404, 'ERR_INVITATION_NOT_FOUND');
+      case 'confirmIntroductionAccount':
+      case 'confirmIntroductionRepresentative': {
+        if (!caller.introductionsScope) return err(403, 'ERR_INTRODUCTIONS_KEY_REQUIRED');
+        if (Number(route.params[0]) !== IDS.INTRODUCTION) return err(404, 'ERR_INVITATION_NOT_FOUND');
+        const fields = route.name === 'confirmIntroductionAccount' ? ['iban', 'holderName'] : ['firstName', 'lastName'];
+        if (fields.some(f => !present(body[f]))) return err(400, 'ERR_VALIDATION_FAILED');
+        return instructionRefusal(body.instruction);
+      }
+      case 'declineIntroductionConfirmation':
+      case 'withdrawIntroductionConfirmation':
+        if (present(body.reason) && String(body.reason).length > 255) return err(400, 'ERR_VALIDATION_FAILED');
+        return Number(route.params[1]) === IDS.CONFIRMATION ? null : err(404, 'ERR_CONFIRMATION_NOT_FOUND');
       default:
         return null;
     }
@@ -916,10 +974,10 @@ export class PaywareModel {
 
       case 'createInvitation': return {
         status: 201,
-        body: { invitationId: IDS.INVITATION, status: 'PENDING', type: 'REGISTRATION', email: req.json?.email, invitationLink: 'https://my.payware.eu/invitation/abc', expiresAt: '2026-11-24T09:00:00' }
+        body: { invitationId: IDS.INVITATION, status: 'PENDING', type: null, email: req.json?.email, invitationLink: 'https://my.payware.eu/invitation/abc', expiresAt: '2026-11-24T09:00:00' }
       };
       case 'listInvitations': return { status: 200, body: { content: [], totalElements: 0, totalPages: 0, number: 0 } };
-      case 'getInvitation': return { status: 200, body: { invitationId: Number(a), status: 'PENDING', type: 'REGISTRATION', email: 'merchant@example.com', expiresAt: '2026-11-24T09:00:00' } };
+      case 'getInvitation': return { status: 200, body: { invitationId: Number(a), status: 'PENDING', type: null, email: 'merchant@example.com', expiresAt: '2026-11-24T09:00:00' } };
       case 'cancelInvitation': return { status: 204, body: '' };
       case 'reference': return { status: 200, body: REFERENCE[a] };
 
@@ -927,6 +985,28 @@ export class PaywareModel {
       case 'listTokens': return { status: 200, body: Object.entries(OAUTH2_TOKENS).filter(([, g]) => g.isv === req.caller.partnerId).map(([t, g]) => oauth2TokenDto(t, g.merchant, g.status)) };
       case 'getToken': return { status: 200, body: oauth2TokenDto(decodeURIComponent(a), OAUTH2_TOKENS[decodeURIComponent(a)].merchant) };
       case 'rotateToken': return { status: 200, body: oauth2TokenDto('rotatedTokenValue000', OAUTH2_TOKENS[decodeURIComponent(a)].merchant) };
+
+      case 'createIntroduction': return { status: 201, body: introductionDto(body0(req), { link: introductionLink() }), headers: { 'Idempotent-Replayed': 'false' } };
+      case 'createIntroductionsBatch': return {
+        status: 200,
+        body: req.json.map((row, position) => ({ position, status: 'CREATED', introduction: introductionDto(row, { introductionId: IDS.INTRODUCTION + position, link: introductionLink() }) }))
+      };
+      case 'listIntroductions': return {
+        status: 200,
+        body: { content: [introductionDto({ email: 'owner@shop.example' })], totalElements: 1, totalPages: 1, number: Number(req.query.page ?? 0), size: Number(req.query.size ?? 50) }
+      };
+      case 'getIntroduction': return { status: 200, body: introductionDto({ email: 'owner@shop.example' }, { status: 'COMPLETED', confirmations: [confirmationDto('ACCOUNT', 'REQUESTED')] }) };
+      case 'cancelIntroduction': return { status: 204, body: '' };
+      case 'reissueIntroductionLink': return { status: 200, body: introductionDto({ email: 'owner@shop.example' }, { link: introductionLink() }) };
+      case 'listIntroductionConfirmations': return { status: 200, body: [confirmationDto('ACCOUNT', 'REQUESTED'), confirmationDto('REPRESENTATIVE', 'REQUESTED')] };
+      case 'confirmIntroductionAccount': return { status: 200, body: confirmationDto('ACCOUNT', 'CONFIRMED', { iban: req.json.iban, holderName: req.json.holderName }) };
+      case 'confirmIntroductionRepresentative': return { status: 200, body: confirmationDto('REPRESENTATIVE', 'CONFIRMED', { firstName: req.json.firstName, lastName: req.json.lastName }) };
+      case 'declineIntroductionConfirmation': return { status: 200, body: confirmationDto(a.toUpperCase(), 'DECLINED') };
+      case 'withdrawIntroductionConfirmation': return { status: 200, body: confirmationDto(a.toUpperCase(), 'WITHDRAWN') };
+      case 'simulateIntroductionRegistration': return {
+        status: 201,
+        body: { merchant: { partnerId: 'SBXMRCH1', companyName: 'Shop Ltd', status: 'PENDING_ACTIVATION', plan: 'BAS' }, message: 'Registered' }
+      };
 
       case 'recognise': return {
         status: 200,
@@ -965,6 +1045,67 @@ export class PaywareModel {
 /** The JSON body of a request, or an empty object. */
 const body0 = req => req.json ?? {};
 
+// ---------------------------------------------------------------------------------------------------
+// Merchant introductions (InstitutionIntroductionApiController, docs/institution-merchant-introductions.md 8.3a)
+// ---------------------------------------------------------------------------------------------------
+
+/** CreateIntroductionRequest.isPreConfirmed: any of accounts (non-empty), representative or instruction. */
+const preConfirmed = row => (Array.isArray(row?.accounts) && row.accounts.length > 0) || row?.representative != null || row?.instruction != null;
+
+/** The instruction's rules: capturedAt not in the future and at most 90 days old, a known channel. */
+function instructionRefusal(instruction) {
+  if (!instruction || !present(instruction.capturedAt) || !present(instruction.channel)) return err(400, 'ERR_VALIDATION_FAILED');
+  if (!['ONLINE_BANKING', 'MOBILE_APP', 'BRANCH', 'OTHER'].includes(instruction.channel)) return err(400, 'ERR_VALIDATION_FAILED');
+  const at = Date.parse(`${instruction.capturedAt}Z`);
+  if (Number.isNaN(at)) return err(400, 'ERR_VALIDATION_FAILED');
+  if (at > Date.now() + 60000 || at < Date.now() - 90 * 86400000) return err(400, 'ERR_CONFIRMATION_INSTRUCTION_INVALID');
+  return null;
+}
+
+/** A create's refusals: a pre-confirmed one needs the introductions key and all three of its parts. */
+function introductionRefusal(body, caller) {
+  if (!present(body.email)) return err(400, 'ERR_VALIDATION_FAILED');
+  if (!preConfirmed(body)) return null;
+  if (!caller.introductionsScope) return err(403, 'ERR_INTRODUCTIONS_KEY_REQUIRED');
+  if (!(Array.isArray(body.accounts) && body.accounts.length > 0) || body.representative == null || body.instruction == null) {
+    return err(400, 'ERR_INTRODUCTION_PRECONFIRMED_INCOMPLETE');
+  }
+  return instructionRefusal(body.instruction);
+}
+
+let linkSeq = 0;
+const introductionLink = () => `https://my.payware.eu/introduction?token=test-link-${++linkSeq}`;
+
+/** IntroductionView (NON_NULL): the link only in a create or reissue answer. */
+const introductionDto = (row, overrides = {}) => ({
+  introductionId: IDS.INTRODUCTION,
+  kind: preConfirmed(row) ? 'PRE_CONFIRMED' : 'INVITATION',
+  status: 'PENDING',
+  activated: false,
+  email: row.email,
+  ...(row.companyName && { companyName: row.companyName }),
+  ...(row.registeredId && { registeredId: row.registeredId }),
+  createdVia: 'API',
+  createdAt: '2026-12-11T09:00:00',
+  expiresAt: '2027-01-10T09:00:00',
+  confirmations: [],
+  ...overrides
+});
+
+/** ConfirmationView (NON_NULL). */
+const confirmationDto = (subject, status, overrides = {}) => ({
+  confirmationId: IDS.CONFIRMATION,
+  introductionId: IDS.INTRODUCTION,
+  subject,
+  status,
+  ...(subject === 'ACCOUNT' ? { iban: 'LT121000011101001000', holderName: 'Shop Ltd' } : { firstName: 'Iris', lastName: 'Tester' }),
+  merchantCompanyName: 'Shop Ltd',
+  merchantRegisteredId: '205863621',
+  requestedAt: '2026-12-11T09:05:00',
+  ...(status !== 'REQUESTED' && { decidedVia: 'API', decidedAt: '2026-12-11T09:10:00' }),
+  ...overrides
+});
+
 /** What an identical EXECUTING repeat must match. */
 const lockOf = body => ({ amount: body.amount, fee: body.fee, currency: body.currency, transferType: body.transferType });
 
@@ -981,9 +1122,12 @@ const lockOf = body => ({ amount: body.amount, fee: body.fee, currency: body.cur
  */
 export async function startPayware() {
   const keys = { sandbox: generateTestKeyPair(), production: generateTestKeyPair() };
+  // The institution's second key per environment, accepted only on /api/introductions/** with scope "introductions".
+  const introductionsKeys = { sandbox: generateTestKeyPair(), production: generateTestKeyPair() };
   const make = (host, environment) => new FakePaywareServer({
     publicKey: keys[environment].publicKey,
-    model: new PaywareModel({ host, environment, publicKey: keys[environment].publicKey }),
+    introductionsPublicKey: introductionsKeys[environment].publicKey,
+    model: new PaywareModel({ host, environment, publicKey: keys[environment].publicKey, introductionsPublicKey: introductionsKeys[environment].publicKey }),
     label: `${host === 'api' ? '' : 'soundbite-'}${environment}`
   });
   const servers = {
@@ -998,6 +1142,9 @@ export async function startPayware() {
   const keyPaths = { sandbox: join(dir, 'sandbox-private-key.pem'), production: join(dir, 'production-private-key.pem') };
   await writeFile(keyPaths.sandbox, keys.sandbox.privateKey, 'utf8');
   await writeFile(keyPaths.production, keys.production.privateKey, 'utf8');
+  const introductionsKeyPaths = { sandbox: join(dir, 'sandbox-introductions-key.pem'), production: join(dir, 'production-introductions-key.pem') };
+  await writeFile(introductionsKeyPaths.sandbox, introductionsKeys.sandbox.privateKey, 'utf8');
+  await writeFile(introductionsKeyPaths.production, introductionsKeys.production.privateKey, 'utf8');
 
   const PARTNER_IDS = { merchant: 'TESTMRCH', isv: 'TESTISV1', payment_institution: 'TESTBANK' };
   const all = () => Object.values(servers);
@@ -1007,6 +1154,8 @@ export async function startPayware() {
     dir,
     keyPaths,
     privateKeys: { sandbox: keys.sandbox.privateKey, production: keys.production.privateKey },
+    introductionsKeyPaths,
+    introductionsPrivateKeys: { sandbox: introductionsKeys.sandbox.privateKey, production: introductionsKeys.production.privateKey },
     partnerIds: PARTNER_IDS,
     /** The environment a tool of this role runs with: real paths, per-environment keys and hosts. */
     env(partnerType) {
@@ -1019,6 +1168,13 @@ export async function startPayware() {
         PAYWARE_SOUNDBITE_PRODUCTION_URL: `${servers.soundbiteProduction.url}/api`,
         PAYWARE_SANDBOX_PRIVATE_KEY_PATH: keyPaths.sandbox,
         PAYWARE_PRODUCTION_PRIVATE_KEY_PATH: keyPaths.production,
+        // An institution's introductions key; the other roles never read it.
+        PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH: introductionsKeyPaths.sandbox,
+        PAYWARE_PRODUCTION_INTRODUCTIONS_PRIVATE_KEY_PATH: introductionsKeyPaths.production,
+        PAYWARE_SANDBOX_INTRODUCTIONS_KEY_ID: undefined,
+        PAYWARE_PRODUCTION_INTRODUCTIONS_KEY_ID: undefined,
+        PAYWARE_SANDBOX_KEY_ID: undefined,
+        PAYWARE_PRODUCTION_KEY_ID: undefined,
         // Cleared, not inherited: src/config/env.js loads the working directory's .env.
         PAYWARE_OAUTH_CLIENT_ID: undefined,
         PAYWARE_OAUTH_CLIENT_SECRET: undefined,

@@ -104,7 +104,7 @@ and one that is no longer returned here has a final status there.
 
 🛍️ **Product-originated transactions carry a nested \`product\` object** (productId, type, name,
 descriptions, imageUrl, imageDigest, imageContentType, imageBytes, termsUrl, termsText, regularPrice,
-shippable, quickPay, shopName). Since 2026-07-22 these are grouped under \`product\` instead of sitting
+shippable, quickPay, shopName, sku, upc). Since 2026-07-22 these are grouped under \`product\` instead of sitting
 flat - the old top-level \`imageUrl\` is gone. Discriminate by the presence of the object. Verify
 \`imageDigest\` (SHA-256, pinned by payware) before rendering the image to a payer; \`regularPrice\` is
 display-only and appears only when higher than \`amount\`. The top-level \`amount\` and \`currency\` are

@@ -59,9 +59,12 @@ export function serializePayload(payload) {
  * @param {string} privateKey - RSA private key in PEM format
  * @param {Object} requestBody - Request body (for POST/PUT/PATCH requests)
  * @param {string} keyId - The key's ID for the header's kid; by default the one configured for this key
+ *                         (pass null for none)
+ * @param {Object} extraClaims - Further payload claims, e.g. { scope: 'introductions' } for a token signed
+ *                               with an institution's introductions key; they cannot replace iss, aud or iat
  * @returns {Object} Object containing JWT token and metadata
  */
-export function createJWTToken(partnerId, privateKey, requestBody = null, keyId = keyIdForPrivateKey(privateKey)) {
+export function createJWTToken(partnerId, privateKey, requestBody = null, keyId = keyIdForPrivateKey(privateKey), extraClaims = {}) {
   const now = Math.floor(Date.now() / 1000);
   
   // Normalize the private key to handle flexible formats
@@ -84,12 +87,13 @@ export function createJWTToken(partnerId, privateKey, requestBody = null, keyId 
   
   // JWT Payload (as per documentation)
   const payload = {
+    ...extraClaims,
     iss: partnerId,
     aud: 'https://payware.eu',  // Required by documentation
     iat: now
   };
-  
-  const token = jwt.sign(payload, normalizedKey, { 
+
+  const token = jwt.sign(payload, normalizedKey, {
     algorithm: 'RS256',
     header: header
   });
@@ -99,6 +103,7 @@ export function createJWTToken(partnerId, privateKey, requestBody = null, keyId 
     partnerId,
     audience: 'https://payware.eu',
     issuedAt: new Date(now * 1000).toISOString(),
+    iat: now,
     contentSha256: header.contentSha256 || null,
     hasBody: !!requestBody
   };

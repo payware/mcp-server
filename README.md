@@ -13,6 +13,11 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.9.0
+
+- **Merchant introductions for payment institutions** - twelve `payware_introductions_*` tools cover the merchant introductions API: introduce one business customer or up to 100, as an invitation or pre-confirmed; follow, cancel and reissue the link; confirm a merchant's accounts and representative, decline or withdraw; and play the merchant's registration on the sandbox. Confirmations and pre-confirmed introductions are signed with the institution's separate introductions key (`PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH`, `PAYWARE_PRODUCTION_INTRODUCTIONS_PRIVATE_KEY_PATH` and their key IDs); without it those tools refuse before sending anything, and every other tool works as before
+- **sku and upc on product-originated transactions** - the merchant, ISV and payment institution status tools list the product's `sku` and `upc` in the transaction's `product` object, frozen with the rest of the product snapshot and present only when the merchant filled them in
+
 ## What's New in 2.8.2
 
 - **The callback simulator shows your own payment** - given only a transaction id, with your keys configured, `payware_operations_simulate_callback` (merchant) reads that payment from payware and builds its callback from the real figures: a final payment's own status, amount, fee and tip from the transaction history, a pending one as it would finalize. It used to answer with built-in defaults (amount 57.60, fee 0.00) that looked like the payment's. With figures given, or without keys, it still builds an example, now labelled as one, whose fee agrees with its own fixed fee and rate. The ISV simulator says its figures are an example
@@ -104,6 +109,14 @@ For merchants, and for ISVs acting for them (Standard or Premium plan).
 - **Shop delivery**: the fee per country, with an optional free-above amount, for a shop (`payware_shops_get_delivery`, `payware_shops_set_delivery`)
 - **Product delivery**: per product, the countries it is not delivered to and the countries where it costs extra per unit (`payware_products_get_delivery`, `payware_products_set_delivery`)
 
+### 🤝 Merchant Introduction Tools
+For payment institutions that have elected merchant introductions (on sandbox every institution can use them). The institution sends each link through its own channels; payware emails no merchant.
+- **Introduce**: one business customer or up to 100, as an invitation or pre-confirmed with its accounts, representative and the customer's instruction (`payware_introductions_create`, `payware_introductions_create_batch`)
+- **Follow**: list, read, cancel and reissue the link (`payware_introductions_list`, `payware_introductions_get`, `payware_introductions_cancel`, `payware_introductions_reissue_link`)
+- **Confirm**: what merchants asked to confirm, and the decisions (`payware_introductions_list_confirmations`); confirm an account or the representative after the customer confirmed in the institution's own channel (`payware_introductions_confirm_account`, `payware_introductions_confirm_representative`); decline or withdraw (`payware_introductions_decline`, `payware_introductions_withdraw`)
+- **Sandbox**: play the merchant registering from an introduction (`payware_introductions_sandbox_registration`)
+- **The introductions key**: confirmations and pre-confirmed introductions are signed with the institution's separate introductions key, set in `PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH` and `PAYWARE_PRODUCTION_INTRODUCTIONS_PRIVATE_KEY_PATH` (with its kid in `PAYWARE_SANDBOX_INTRODUCTIONS_KEY_ID` and `PAYWARE_PRODUCTION_INTRODUCTIONS_KEY_ID`). Without it those tools refuse before sending anything, and every other tool works as before. They take effect only after payware's callback check to the institution's own endpoint; the result shows the `requestSha256` and `iat` that check asks about. See [Merchant introductions API](https://kb.payware.eu/tech/financial-institution/merchant-introductions-api)
+
 ### 🤖 Payer Tools (no keys)
 For an AI assistant acting as the buyer. They talk to the public link host only.
 - **Read Link**: what a `go.payware.eu` or `paywa.re` link is for, who gets paid, the price (`payware_payer_read_link`)
@@ -159,6 +172,13 @@ PAYWARE_PRODUCTION_PRIVATE_KEY_PATH=keys/production-your-private-key.pem
 # (needed once you hold more than one active key in that environment)
 PAYWARE_SANDBOX_KEY_ID=
 PAYWARE_PRODUCTION_KEY_ID=
+
+# Optional, payment institutions only: the introductions key registered under
+# Business Settings > Merchant invitations, and its kid
+PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH=
+PAYWARE_PRODUCTION_INTRODUCTIONS_PRIVATE_KEY_PATH=
+PAYWARE_SANDBOX_INTRODUCTIONS_KEY_ID=
+PAYWARE_PRODUCTION_INTRODUCTIONS_KEY_ID=
 
 # Optional: Sandbox base URL (defaults to https://sandbox.payware.eu/api)
 PAYWARE_SANDBOX_URL=https://sandbox.payware.eu/api
@@ -510,7 +530,7 @@ RSA keys are generated with Node's own `crypto`, and multipart uploads use Node'
 
 ## Environment
 
-- **Sandbox by default, production on request**: tools that call payware take `useSandbox` (default `true`); `false` calls production and signs with the production key (`PAYWARE_PRODUCTION_PRIVATE_KEY_PATH`). Reports run on production only.
+- **Sandbox by default, production on request**: tools that call payware take `useSandbox` (default `true`); `false` calls production and signs with the production key (`PAYWARE_PRODUCTION_PRIVATE_KEY_PATH`). Reports run on production only; the introductions sandbox registration runs on the sandbox only.
 - **Base URLs**: `https://sandbox.payware.eu/api` and `https://api.payware.eu/api`; the OAuth2 endpoints sit at the host root (`/oauth2/...`); soundbite recognition has its own hosts, `https://soundbite-sandbox.payware.eu/api` and `https://soundbite.payware.eu/api`
 - **Link host (payer)**: `https://go-sandbox.payware.eu` and `https://go.payware.eu`, or `PAYWARE_LINKS_BASE_URL` for both (for a local server, `http://localhost:8080`); the payer tools serve `GET /links/{id}` and `POST /links/{id}/sessions` there, with no authentication
 - **Currencies**: any ISO 4217 code payware knows; amounts follow the currency's minor unit

@@ -11,6 +11,7 @@
  * - Soundbite transaction support
  * - Transaction history access
  * - Callback handling (TRANSACTION_PROCESSED, TRANSACTION_FINALIZED)
+ * - Merchant introductions (links to business customers, account and representative confirmations)
  */
 
 // Import payment institution specific transaction tools
@@ -22,6 +23,9 @@ import { getPITransactionHistoryTool } from './transactions/get-transaction-hist
 import { soundbiteTransactionTool } from './transactions/soundbite-transaction.js';
 import { simulatePICallbackTool } from './transactions/simulate-pi-callback.js';
 import { quoteTool } from './transactions/quote.js';
+
+// Merchant introductions: invite the institution's business customers, confirm accounts and representative
+import { introductionsTools } from './introductions/tools.js';
 
 // Data tools
 import { paymentInstitutionDataTools } from './data/index.js';
@@ -52,6 +56,9 @@ export const paymentInstitutionTools = [
   soundbiteTransactionTool,
   simulatePICallbackTool,
   quoteTool,
+
+  // Merchant introductions
+  ...introductionsTools,
 
   // Data management
   ...paymentInstitutionDataTools,

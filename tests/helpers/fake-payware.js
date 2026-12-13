@@ -24,8 +24,10 @@ import jwt from 'jsonwebtoken';
 let sequence = 0;
 
 export class FakePaywareServer {
-  constructor({ publicKey, model = null, label = 'api' } = {}) {
+  constructor({ publicKey, introductionsPublicKey = null, model = null, label = 'api' } = {}) {
     this.publicKey = publicKey;
+    /** An institution's introductions key: it verifies a token with scope "introductions" instead of publicKey. */
+    this.introductionsPublicKey = introductionsPublicKey;
     this.model = model;
     this.label = label;
     /** Every request received, in order, for assertions. */
@@ -107,7 +109,8 @@ export class FakePaywareServer {
         // (OncePerRequestPaywareAuthorizationFilter) - so a test that cares asserts the one it
         // expects on `payload`.
         try {
-          jwt.verify(token, this.publicKey, { algorithms: ['RS256'] });
+          const key = payload?.scope === 'introductions' && this.introductionsPublicKey ? this.introductionsPublicKey : this.publicKey;
+          jwt.verify(token, key, { algorithms: ['RS256'] });
           signatureValid = true;
         } catch {
           signatureValid = false;

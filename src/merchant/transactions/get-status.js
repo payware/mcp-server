@@ -96,7 +96,8 @@ object**, not by probing individual fields:
                "shortDescription": "...", "longDescription": "...",
                "imageUrl": "https://...", "imageDigest": "9f86d081...", "imageContentType": "image/png",
                "imageBytes": 20480, "termsUrl": "https://...", "termsText": "...",
-               "regularPrice": "63.36", "shippable": false, "quickPay": true, "shopName": "My shop" } }
+               "regularPrice": "63.36", "shippable": false, "quickPay": true, "shopName": "My shop",
+               "sku": "SKU123EXAMPLE", "upc": "012345678905" } }
 \`\`\`
 
 Three things about that object:

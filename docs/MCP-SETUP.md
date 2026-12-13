@@ -82,6 +82,12 @@ PAYWARE_SOUNDBITE_PRODUCTION_URL=https://soundbite.payware.eu/api
 PAYWARE_PARTNER_ID=your_partner_id
 PAYWARE_PRIVATE_KEY_FILE=keys/private-key.pem
 
+# Payment institutions using merchant introductions (optional): the separate introductions key
+# registered under Business Settings > Merchant invitations, and its kid. It signs confirmations and
+# pre-confirmed introductions; without it those tools refuse before sending, and nothing else changes.
+PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH=keys/sandbox-introductions-private-key.pem
+PAYWARE_SANDBOX_INTRODUCTIONS_KEY_ID=
+
 # Server Configuration
 NODE_ENV=development
 PORT=3000
@@ -101,7 +107,7 @@ PORT=3000
 | `logs` | API logs (Premium) |
 | `poi` | Points of interaction: terminals, their prices and QR codes (merchants, and ISVs for them) |
 | `shops` | Shop codes |
-| `onboarding` | ISV merchant invitations and the reference data their forms need |
+| `onboarding` | Merchant invitations: an ISV's, with the reference data their forms need, and a payment institution's merchant introductions |
 | `utils` | Code samples, documentation, request formatting and server information |
 | `payer` | A buying agent: read payment links, price them, create purchase sessions and watch a payment (partner type `payer`, no keys) |
 

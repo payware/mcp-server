@@ -214,6 +214,47 @@ export function privateKeyVariable(useSandbox = true) {
 }
 
 /**
+ * The environment variable that holds the path of an institution's introductions key for one environment.
+ *
+ * The introductions key is an institution's second key, registered in the payware portal under Business
+ * Settings > Merchant invitations. payware accepts it only on /api/introductions/**, and only it signs a
+ * confirmation or a pre-confirmed introduction (kb tech/financial-institution/merchant-introductions-api).
+ * It is optional: without it the other introductions calls still work with the main key.
+ */
+export function introductionsKeyVariable(useSandbox = true) {
+  return useSandbox ? 'PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH' : 'PAYWARE_PRODUCTION_INTRODUCTIONS_PRIVATE_KEY_PATH';
+}
+
+/**
+ * The introductions private key of one environment, or undefined when its variable is unset.
+ * @param {boolean} useSandbox - Whether to use the sandbox environment
+ * @returns {string|undefined} The key in PEM form
+ * @throws {Error} When the variable is set but the file cannot be read, so a wrong path is not taken for no key
+ */
+export function getIntroductionsPrivateKey(useSandbox = true) {
+  const variable = introductionsKeyVariable(useSandbox);
+  const keyPath = process.env[variable];
+  if (!keyPath) return undefined;
+  try {
+    return readFileSync(resolve(keyPath), 'utf8');
+  } catch (error) {
+    throw new Error(`Cannot read the introductions key from ${keyPath} (${variable}): ${error.message}`);
+  }
+}
+
+/**
+ * The key ID (kid) of the introductions key of one environment: PAYWARE_SANDBOX_INTRODUCTIONS_KEY_ID or
+ * PAYWARE_PRODUCTION_INTRODUCTIONS_KEY_ID, otherwise none. The portal gives the introductions key its own
+ * kid; the main key's kid names no introductions key and would be refused.
+ * @param {boolean} useSandbox - Whether to use the sandbox environment
+ * @returns {string|undefined} The key ID
+ */
+export function introductionsKeyId(useSandbox = true) {
+  const kid = (process.env[useSandbox ? 'PAYWARE_SANDBOX_INTRODUCTIONS_KEY_ID' : 'PAYWARE_PRODUCTION_INTRODUCTIONS_KEY_ID'] || '').trim();
+  return kid || undefined;
+}
+
+/**
  * Get environment configuration object
  * @returns {Object} Configuration object with all environment settings
  */
@@ -228,6 +269,8 @@ export function getEnvironmentConfig() {
     hasProductionPrivateKey: !!process.env.PAYWARE_PRODUCTION_PRIVATE_KEY_PATH,
     sandboxKeyId: process.env.PAYWARE_SANDBOX_KEY_ID || null,
     productionKeyId: process.env.PAYWARE_PRODUCTION_KEY_ID || null,
+    hasSandboxIntroductionsKey: !!process.env.PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH,
+    hasProductionIntroductionsKey: !!process.env.PAYWARE_PRODUCTION_INTRODUCTIONS_PRIVATE_KEY_PATH,
     configuredAt: new Date().toISOString()
   };
 }

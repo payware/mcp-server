@@ -197,10 +197,14 @@ export const createInvitationTool = {
 and distributing it - email, SMS, in-app, a printed QR, whatever your channel is - is the ISV's
 responsibility. Creating the invitation and stopping there means the merchant never hears about it.
 
-**The type is auto-detected from the email**, and you do not choose it:
+**The type is decided from the email**, and you do not choose it:
 - **REGISTRATION** - the email is new to payware. The merchant registers and authorizes you in one flow.
 - **AUTHORIZATION_ONLY** - a merchant with that email already exists. They are asked only to authorize
   you, not to register again.
+
+**The type is not shown until the merchant completes the invitation:** \`type\` is null in this response
+and while the invitation is pending, expired or cancelled, so creating an invitation does not reveal
+whether an email already has a payware account. The same holds for \`merchantPartnerId\`.
 
 Everything except \`email\` is optional and pre-fills the merchant's form. Pre-filling is worth the
 effort: it is the difference between a merchant confirming details and a merchant typing them.
@@ -230,7 +234,7 @@ already GRANTED: get it with \`payware_authorization_oauth2_list_tokens\`. No pa
     properties: {
       email: {
         type: 'string',
-        description: "Merchant's email address. REQUIRED, and it decides the invitation type: unknown email -> REGISTRATION, existing merchant -> AUTHORIZATION_ONLY.",
+        description: "Merchant's email address. REQUIRED, and it decides the invitation type (unknown email -> REGISTRATION, existing merchant -> AUTHORIZATION_ONLY), which is shown only once the merchant completes the invitation.",
         format: 'email',
         maxLength: 254
       },
@@ -286,7 +290,7 @@ already GRANTED: get it with \`payware_authorization_oauth2_list_tokens\`. No pa
         text: `✅ **Invitation Created**
 
 - Invitation ID: \`${inv.invitationId}\`
-- Type: **${inv.type}** ${inv.type === 'REGISTRATION' ? '(new merchant - they register and authorize in one flow)' : '(existing merchant - they only authorize you)'}
+- Type: ${inv.type ?? 'shown once the merchant completes the invitation'}
 - Status: ${inv.status}
 - Email: ${inv.email}
 - Expires: ${inv.expiresAt || 'N/A'}
@@ -354,7 +358,7 @@ at creation), or by \`COMPLETED\` to find merchants whose token
 
     const emoji = { PENDING: '⏳', COMPLETED: '✅', EXPIRED: '⌛', CANCELLED: '🚫' };
     const rows = result.invitations.map(inv =>
-      `${emoji[inv.status] || '•'} \`${inv.invitationId}\` ${inv.email} - **${inv.status}** (${inv.type})${inv.companyName ? ` - ${inv.companyName}` : ''}`
+      `${emoji[inv.status] || '•'} \`${inv.invitationId}\` ${inv.email} - **${inv.status}**${inv.type ? ` (${inv.type})` : ''}${inv.companyName ? ` - ${inv.companyName}` : ''}`
     ).join('\n');
 
     return {
@@ -379,7 +383,7 @@ to was deleted.
 export const getInvitationTool = {
   name: 'payware_isv_get_invitation',
   annotations: READS,
-  description: `Get full details of one invitation: status, type, expiry and the merchant data it pre-fills.
+  description: `Get full details of one invitation: status, expiry, the merchant data it pre-fills and, once the merchant has completed it, its type and merchantPartnerId (null while pending, expired or cancelled).
 
 **Endpoint:** GET /isv/invitations/{invitationId}
 
@@ -414,7 +418,7 @@ creator, so another ISV's id reads as not-found rather than as forbidden.`,
         text: `📨 **Invitation \`${inv.invitationId}\`**
 
 - Status: **${inv.status}**
-- Type: ${inv.type}
+- Type: ${inv.type ?? 'shown once the merchant completes the invitation'}
 - Email: ${inv.email}
 - Company: ${inv.companyName || '(not pre-filled)'}
 - Expires: ${inv.expiresAt || 'N/A'}

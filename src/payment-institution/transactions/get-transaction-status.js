@@ -94,7 +94,8 @@ export const getPITransactionStatusTool = {
 Discriminate a product-originated transaction by the **presence of the object**, not by probing
 individual fields. It carries: \`productId\`, \`type\`, \`name\`, \`shortDescription\`, \`longDescription\`,
 \`imageUrl\`, \`imageDigest\`, \`imageContentType\`, \`imageBytes\`, \`termsUrl\`, \`termsText\`,
-\`regularPrice\`, \`shippable\`, \`quickPay\`, \`shopName\`. Absent properties are omitted.
+\`regularPrice\`, \`shippable\`, \`quickPay\`, \`shopName\`, \`sku\`, \`upc\` (the merchant's own
+references, present only when the merchant filled them in). Absent properties are omitted.
 
 Four rules a payer-facing app must follow:
 

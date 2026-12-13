@@ -46,6 +46,15 @@ describe('toolset membership', () => {
     for (const name of ['read_link', 'check_price', 'create_session', 'watch']) assert.equal(toolsetOf(`payware_payer_${name}`), 'payer');
   });
 
+  test("the institution's merchant introductions are onboarding, and only institutions have them", () => {
+    const introductions = ROLES.payment_institution.filter(t => t.name.startsWith('payware_introductions_'));
+    assert.equal(introductions.length, 12);
+    assert.ok(introductions.every(t => toolsetOf(t.name) === 'onboarding'));
+    for (const role of ['merchant', 'isv', 'payer']) {
+      assert.deepEqual(ROLES[role].filter(t => t.name.startsWith('payware_introductions_')), [], role);
+    }
+  });
+
   test('only the payer role has payer tools, and every payer tool is in the payer toolset', () => {
     assert.ok(ROLES.payer.length > 0 && ROLES.payer.every(t => toolsetOf(t.name) === 'payer'));
     for (const role of ['merchant', 'isv', 'payment_institution']) {
@@ -94,7 +103,7 @@ describe('filterToolsets', () => {
   });
 
   test('a toolset with no tools for the role is a warning', () => {
-    // Onboarding (invitations and reference data) is an ISV feature; a merchant asking for it gets
+    // Onboarding (invitations, reference data and introductions) is for ISVs and institutions; a merchant asking for it gets
     // told so. (Points of interaction were the example until merchants got their own POI tools.)
     const { tools, warnings } = filterToolsets(merchant, 'onboarding,shops');
     assert.ok(tools.every(t => toolsetOf(t.name) === 'shops'));

@@ -29,7 +29,7 @@ import { startPayware, IDS } from './helpers/payware-model.js';
  * TransactionHistoryController, ApiProductController, ScheduleController, AudioController,
  * CampaignController, PlacementController, AiringController, PlacementCalendarController,
  * ApiPOIController, ApiShopController, IsvInvitationController, ReferenceDataController,
- * LogAccessController, Oauth2Controller, ReportApiController), not from what the tools happened to
+ * LogAccessController, Oauth2Controller, ReportApiController, InstitutionIntroductionApiController), not from what the tools happened to
  * send. Every tool must have an entry, so a new tool cannot arrive without saying what it calls.
  *
  * Three passes: every tool as configured (sandbox unless a tool runs on production only), every tool
@@ -37,7 +37,7 @@ import { startPayware, IDS } from './helpers/payware-model.js';
  * that calls payware against a payware 400, which must come back as isError.
  */
 
-const { TX, PRODUCT, SCHEDULE, AUDIO, POI, REQUEST, EXPORT, INVITATION, OAUTH2_TOKEN, CAMPAIGN, PLACEMENT, RULE } = IDS;
+const { TX, PRODUCT, SCHEDULE, AUDIO, POI, REQUEST, EXPORT, INVITATION, OAUTH2_TOKEN, CAMPAIGN, PLACEMENT, RULE, INTRODUCTION, CONFIRMATION } = IDS;
 
 /**
  * null: a local tool, which must send nothing at all. Several requests: an array, in order. Paths are
@@ -139,6 +139,22 @@ const ROUTES = {
 
   payware_reference_lookup: 'GET /api/isv/reference/currencies',
 
+  // Institutions: merchant introductions (InstitutionIntroductionApiController). Decline and withdraw take the
+  // subject; the representative routes are covered in introductions.test.js.
+  payware_introductions_create: 'POST /api/introductions',
+  payware_introductions_create_batch: 'POST /api/introductions/batch',
+  payware_introductions_list: 'GET /api/introductions',
+  payware_introductions_get: `GET /api/introductions/${INTRODUCTION}`,
+  payware_introductions_cancel: `DELETE /api/introductions/${INTRODUCTION}`,
+  payware_introductions_reissue_link: `POST /api/introductions/${INTRODUCTION}/link`,
+  payware_introductions_list_confirmations: 'GET /api/introductions/confirmations',
+  payware_introductions_confirm_account: `POST /api/introductions/${INTRODUCTION}/account-confirmations`,
+  payware_introductions_confirm_representative: `POST /api/introductions/${INTRODUCTION}/representative-confirmation`,
+  payware_introductions_decline: `POST /api/introductions/account-confirmations/${CONFIRMATION}/decline`,
+  payware_introductions_withdraw: `POST /api/introductions/account-confirmations/${CONFIRMATION}/withdraw`,
+  // Sandbox only (SANDBOX_ONLY below): production answers 404.
+  payware_introductions_sandbox_registration: `POST /api/introductions/${INTRODUCTION}/sandbox-registration`,
+
   // Campaigns, placements and airings (server feature/placements).
   payware_campaigns_list_campaigns: 'GET /api/campaigns',
   payware_campaigns_create_campaign: 'POST /api/campaigns',
@@ -172,6 +188,9 @@ const SOUNDBITE_HOST = new Set(['payware_operations_soundbite_transaction']);
 /** Reports run on production only (the data server serves production data), whatever the environment. */
 const PRODUCTION_ONLY = name => name.startsWith('payware_data_');
 
+/** The sandbox registration simulator exists on sandbox only, so the tool always calls the sandbox. */
+const SANDBOX_ONLY = name => name === 'payware_introductions_sandbox_registration';
+
 /**
  * What payware refuses although the tool calls it correctly: server defects the tool text names, so
  * the refusal is the right answer for now. role/tool -> errorCode.
@@ -197,7 +216,12 @@ const SAMPLE = {
   rules: [{ frequency: 'DAILY', startDate: '2026-10-15', windows: [{ start: '08:00', end: '08:30' }] }],
   from: '2026-10-19', to: '2026-10-26',
   // A shop's delivery table; the product tool's rows are in EXTRA_ARGS (a different shape).
-  countries: [{ country: 'BG', currency: 'EUR', fee: '5.00' }]
+  countries: [{ country: 'BG', currency: 'EUR', fee: '5.00' }],
+  // Merchant introductions. The instruction must be at most 90 days old and not in the future.
+  introductionId: INTRODUCTION, confirmationId: CONFIRMATION, subject: 'ACCOUNT',
+  iban: 'LT121000011101001000', holderName: 'Shop Ltd', firstName: 'Iris', lastName: 'Tester',
+  instruction: { capturedAt: new Date(Date.now() - 3600000).toISOString().slice(0, 19), channel: 'MOBILE_APP' },
+  introductions: [{ email: 'owner@shop.example', companyName: 'Shop Ltd' }]
 };
 
 /** Optional arguments a tool needs to take the path under test. */
@@ -279,7 +303,7 @@ const routesOf = (role, name) => (routeOf(role, name) === null ? [] : [routeOf(r
 
 /** The host a tool's requests go to: soundbite or API, sandbox or production. */
 function hostFor(name, useSandbox) {
-  const environment = PRODUCTION_ONLY(name) || useSandbox === false ? 'production' : 'sandbox';
+  const environment = SANDBOX_ONLY(name) ? 'sandbox' : PRODUCTION_ONLY(name) || useSandbox === false ? 'production' : 'sandbox';
   return SOUNDBITE_HOST.has(name) ? `soundbite-${environment}` : environment;
 }
 
@@ -316,9 +340,9 @@ describe('every tool reaches the route the server has', () => {
     assert.deepEqual([...new Set(missing)], [], 'add these to ROUTES, with the route from the server controller');
   });
 
-  test('every tool that calls payware lets the caller choose the environment, except the production-only reports', () => {
+  test('every tool that calls payware lets the caller choose the environment, except the production-only reports and the sandbox-only simulator', () => {
     const without = ROLES.flatMap(r => r.tools.map(t => ({ role: r.name, t })))
-      .filter(({ role, t }) => routeOf(role, t.name) !== null && !PRODUCTION_ONLY(t.name) && !('useSandbox' in t.inputSchema.properties))
+      .filter(({ role, t }) => routeOf(role, t.name) !== null && !PRODUCTION_ONLY(t.name) && !SANDBOX_ONLY(t.name) && !('useSandbox' in t.inputSchema.properties))
       .map(({ t }) => t.name);
     assert.deepEqual([...new Set(without)], []);
   });

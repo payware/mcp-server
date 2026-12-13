@@ -1,1 +1,26 @@
+# Normalize line endings for every client and setting: text is stored and checked out as LF, so Windows git
+# (core.autocrlf=true) and WSL git agree, and no tool that writes LF makes a whole file look changed.
+* text=auto eol=lf
+
+# Windows batch files keep CRLF: cmd can misread labels and GOTO targets in an LF batch file.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binaries: never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.pdf binary
+*.jar binary
+*.jks binary
+*.keystore binary
+
 *.sh text eol=lf
