@@ -7,9 +7,9 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # id-token lets mcp-publisher prove this workflow runs in the payware GitHub org
-    # (GitHub OIDC), so the MCP Registry listing needs no stored secret. contents: write lets the job
-    # move the claude-plugin tag (below).
+    # id-token lets npm (its trusted publisher for this package names this file) and mcp-publisher
+    # prove this workflow runs in the payware GitHub org (GitHub OIDC), so neither needs a stored
+    # secret. contents: write lets the job move the claude-plugin tag (below).
     permissions:
       id-token: write
       contents: write
@@ -20,7 +20,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # npm's trusted publishing needs npm 11.5.1 and Node.js 22.14 or later.
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
@@ -41,8 +42,6 @@ jobs:
           else
             npm publish --access public --provenance
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       # The MCP Registry (registry.modelcontextprotocol.io) lists io.github.payware/mcp-server by
       # pointing at the npm package; it checks that the published package.json carries the same
