@@ -2,6 +2,7 @@ import { updateProduct } from '../../shared/products/products-api.js';
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { PRODUCT_TYPES, OVERLAP_PRIORITY } from '../../shared/products/products-api.js';
 import { CHANGES } from '../../shared/tool-annotations.js';
+import { CATEGORIES_FIELD } from '../../shared/categories/field.js';
 
 /**
  * Update product tool implementation for ISVs
@@ -127,6 +128,7 @@ export const updateProductTool = {
         description: "Terms and conditions text",
         maxLength: 3000
       },
+      categories: CATEGORIES_FIELD,
       useSandbox: {
         type: "boolean",
         description: "Use sandbox environment",
@@ -159,6 +161,7 @@ export const updateProductTool = {
       timeZone,
       imageUrl,
       termsUrl,
+      categories,
       termsText,
       useSandbox = true
     } = args;
@@ -214,6 +217,7 @@ export const updateProductTool = {
         shop,
         prData,
         prOptions,
+        categories,
         partnerType: 'isv',
         isvPartnerId,
         privateKey,

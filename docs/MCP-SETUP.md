@@ -103,6 +103,7 @@ PORT=3000
 | `transactions` | Create, process, finalize, cancel and look up transactions, and simulate callbacks |
 | `products` | Products, price schedules, audio and product images |
 | `placements` | Campaigns, placements, airing rules and the airing calendar |
+| `categories` | The merchant's own categories for products, shops, campaigns and placements |
 | `data` | Reports and exports |
 | `logs` | API logs (Premium) |
 | `poi` | Points of interaction: terminals, their prices and QR codes (merchants, and ISVs for them) |

@@ -2,6 +2,7 @@ import { createProduct } from '../../shared/products/products-api.js';
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { PRODUCT_TYPES, OVERLAP_PRIORITY } from '../../shared/products/products-api.js';
 import { CREATES } from '../../shared/tool-annotations.js';
+import { CATEGORIES_FIELD } from '../../shared/categories/field.js';
 
 /**
  * Create product tool implementation for ISVs
@@ -139,6 +140,7 @@ export const createProductTool = {
         description: "Terms and conditions text",
         maxLength: 3000
       },
+      categories: CATEGORIES_FIELD,
       // ISV Environment
       useSandbox: {
         type: "boolean",
@@ -171,6 +173,7 @@ export const createProductTool = {
       timeZone = "GMT",
       imageUrl,
       termsUrl,
+      categories,
       termsText,
       useSandbox = true
     } = args;
@@ -231,6 +234,7 @@ export const createProductTool = {
         shop,
         prData,
         prOptions,
+        categories,
         partnerType: 'isv',
         isvPartnerId,
         privateKey,

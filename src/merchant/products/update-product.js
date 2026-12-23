@@ -2,6 +2,7 @@ import { updateProduct } from '../../shared/products/products-api.js';
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { PRODUCT_TYPES, OVERLAP_PRIORITY } from '../../shared/products/products-api.js';
 import { CHANGES } from '../../shared/tool-annotations.js';
+import { CATEGORIES_FIELD } from '../../shared/categories/field.js';
 
 /**
  * Update product tool implementation for merchants
@@ -124,6 +125,7 @@ export const updateProductTool = {
         description: "Terms and conditions text",
         maxLength: 3000
       },
+      categories: CATEGORIES_FIELD,
       // Authentication
       partnerId: {
         type: "string",
@@ -164,6 +166,7 @@ export const updateProductTool = {
       timeZone,
       imageUrl,
       termsUrl,
+      categories,
       termsText,
       partnerId = getPartnerIdSafe(),
       privateKey = getPrivateKeySafe(args.useSandbox ?? true),
@@ -212,6 +215,7 @@ export const updateProductTool = {
         shop,
         prData,
         prOptions,
+        categories,
         partnerType: 'merchant',
         partnerId,
         privateKey,

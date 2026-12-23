@@ -13,6 +13,13 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.10.0
+
+- **Media plans and campaign results** - load what an agency booked for a campaign (TV and radio airings, posters, digital), check it before it is applied, keep its versions, and compare what the campaign cost with the payments it brought, by channel, airing, day or product (merchant and ISV; Premium)
+- **Categories** - a merchant's own ways to group products, shops, campaigns and placements, such as Season or Brand, with at most one value of each category on an item. The product, campaign and placement tools take and show them in `categories` (merchant and ISV; Premium to change)
+- **Campaign and placement sales are what payers paid** - the confirmed amounts in the results of campaigns and placements leave tips out and are not reduced by payware's fee
+- **Invitations name an email address that cannot receive mail** - the ISV invitation tools explain the refusal for an email domain that does not exist
+
 ## What's New in 2.9.0
 
 - **Merchant introductions for payment institutions** - twelve `payware_introductions_*` tools cover the merchant introductions API: introduce one business customer or up to 100, as an invitation or pre-confirmed; follow, cancel and reissue the link; confirm a merchant's accounts and representative, decline or withdraw; and play the merchant's registration on the sandbox. Confirmations and pre-confirmed introductions are signed with the institution's separate introductions key (`PAYWARE_SANDBOX_INTRODUCTIONS_PRIVATE_KEY_PATH`, `PAYWARE_PRODUCTION_INTRODUCTIONS_PRIVATE_KEY_PATH` and their key IDs); without it those tools refuse before sending anything, and every other tool works as before
@@ -100,9 +107,17 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 For merchants, and for ISVs acting for them. Changes need the merchant's PRM plan; reading works on every plan.
 - **Placements**: Distribute a product through posters, TV spots, packaging, links or tags, each with its own `pl` ID, so every payment it starts is attributed to it. Includes the QR code, barcode and short link of each placement
 - **Campaigns**: Group placements, across products, and read their combined results
+- **Media Plans**: Check and apply what was booked for a campaign - airings, posters, digital, print - bought by points, impressions, plays, clicks or a fixed price, with every version and what it changed
+- **Cost against Payments**: What a campaign cost and the payments it brought, by channel, product, programme, day, hour or category
 - **Airing Rules**: Schedule when a placement is on air, with recurrences, time windows and time zones, and replace a whole schedule in one call
 - **Airing Calendar**: Every airing across all products in a time range
 - **Results**: Offers shown, payments started and confirmed, and confirmed amounts per placement or campaign
+
+### 🏷️ Category Tools
+For merchants, and for ISVs acting for them. Changes need the merchant's PRM plan; reading works on every plan.
+- **Categories**: Group products, shops, campaigns and placements the merchant's own way, such as Season or Region, with at most one value per item in each category
+- **Values**: Give up to 500 items a value in one call (`payware_categories_assign_value`), or set `categories` on a product, a campaign or a placement
+- **Maintenance**: Create, rename, archive and restore categories and values, and merge two values that mean the same (merchants only)
 
 ### 🚚 Delivery Tools
 For merchants, and for ISVs acting for them (Standard or Premium plan).
@@ -194,7 +209,7 @@ Every tool definition goes into the assistant's context on every turn, and a mer
 PAYWARE_MCP_TOOLSETS=products,placements
 ```
 
-Toolsets: `auth`, `transactions`, `products`, `placements`, `data`, `logs`, `poi`, `shops`, `onboarding`, `utils`, `payer`. Unset, or `all`, loads every tool. An unknown name is ignored with a warning in the server log. A tool outside the chosen toolsets is neither listed nor callable; this narrows what the assistant is offered and does not change what your partner account may do. An ISV that obtains OAuth2 tokens through this server includes `auth`.
+Toolsets: `auth`, `transactions`, `products`, `placements`, `categories`, `data`, `logs`, `poi`, `shops`, `onboarding`, `utils`, `payer`. Unset, or `all`, loads every tool. An unknown name is ignored with a warning in the server log. A tool outside the chosen toolsets is neither listed nor callable; this narrows what the assistant is offered and does not change what your partner account may do. An ISV that obtains OAuth2 tokens through this server includes `auth`.
 
 ### 3. Start the MCP Server
 

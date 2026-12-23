@@ -37,7 +37,7 @@ import { startPayware, IDS } from './helpers/payware-model.js';
  * that calls payware against a payware 400, which must come back as isError.
  */
 
-const { TX, PRODUCT, SCHEDULE, AUDIO, POI, REQUEST, EXPORT, INVITATION, OAUTH2_TOKEN, CAMPAIGN, PLACEMENT, RULE, INTRODUCTION, CONFIRMATION } = IDS;
+const { TX, PRODUCT, SCHEDULE, AUDIO, POI, REQUEST, EXPORT, INVITATION, OAUTH2_TOKEN, CAMPAIGN, PLACEMENT, RULE, CATEGORY, CATEGORY_VALUE, INTRODUCTION, CONFIRMATION } = IDS;
 
 /**
  * null: a local tool, which must send nothing at all. Several requests: an array, in order. Paths are
@@ -156,12 +156,28 @@ const ROUTES = {
   payware_introductions_sandbox_registration: `POST /api/introductions/${INTRODUCTION}/sandbox-registration`,
 
   // Campaigns, placements and airings (server feature/placements).
+  payware_categories_list_categories: 'GET /api/categories',
+  payware_categories_create_category: 'POST /api/categories',
+  payware_categories_update_category: `PUT /api/categories/${CATEGORY}`,
+  payware_categories_create_value: `POST /api/categories/${CATEGORY}/values`,
+  payware_categories_update_value: `PUT /api/categories/${CATEGORY}/values/${CATEGORY_VALUE}`,
+  payware_categories_merge_value: `POST /api/categories/${CATEGORY}/values/${CATEGORY_VALUE}/merge`,
+  payware_categories_assign_value: `POST /api/categories/${CATEGORY}/assignments`,
+
   payware_campaigns_list_campaigns: 'GET /api/campaigns',
   payware_campaigns_create_campaign: 'POST /api/campaigns',
   payware_campaigns_get_campaign: `GET /api/campaigns/${CAMPAIGN}`,
   payware_campaigns_update_campaign: `PUT /api/campaigns/${CAMPAIGN}`,
   payware_campaigns_delete_campaign: `DELETE /api/campaigns/${CAMPAIGN}`,
   payware_campaigns_get_campaign_stats: `GET /api/campaigns/${CAMPAIGN}/stats`,
+  payware_campaigns_list_campaign_placements: `GET /api/campaigns/${CAMPAIGN}/placements`,
+  payware_campaigns_get_media_plan: `GET /api/campaigns/${CAMPAIGN}/media-plan`,
+  payware_campaigns_check_media_plan: `PUT /api/campaigns/${CAMPAIGN}/media-plan`,
+  payware_campaigns_apply_media_plan: `PUT /api/campaigns/${CAMPAIGN}/media-plan`,
+  payware_campaigns_cancel_airing: `DELETE /api/campaigns/${CAMPAIGN}/media-plan/spots/1042`,
+  payware_campaigns_list_media_plan_versions: `GET /api/campaigns/${CAMPAIGN}/media-plan/imports`,
+  payware_campaigns_get_media_plan_version: `GET /api/campaigns/${CAMPAIGN}/media-plan/imports/3`,
+  payware_campaigns_get_campaign_results: `GET /api/campaigns/${CAMPAIGN}/results`,
   payware_products_list_placements: `GET /api/products/${PRODUCT}/placements`,
   payware_products_create_placement: `POST /api/products/${PRODUCT}/placements`,
   payware_products_get_placement: `GET /api/products/${PRODUCT}/placements/${PLACEMENT}`,
@@ -211,10 +227,13 @@ const SAMPLE = {
   pois: [{ name: 'Till 1' }], payload: { b: 1, a: 2 }, type: 'headers', operation: 'authentication',
   dataset: 'currencies',
   campaignId: CAMPAIGN, placementId: PLACEMENT, ruleId: RULE,
+  categoryId: CATEGORY, valueId: CATEGORY_VALUE, intoValueId: 'cv87654321', appliesTo: 'PRODUCT', items: [PRODUCT],
   medium: 'OUTDOOR', carriers: ['QR', 'NFC'], frequency: 'DAILY', startDate: '2026-10-15',
   windows: [{ start: '08:00', end: '08:30' }],
   rules: [{ frequency: 'DAILY', startDate: '2026-10-15', windows: [{ start: '08:00', end: '08:30' }] }],
   from: '2026-10-19', to: '2026-10-26',
+  buys: [{ name: 'TV January', seller: 'Example TV Group', medium: 'TV', country: 'DE', timeZone: 'Europe/Berlin', boughtBy: 'PLAYS', nightAirings: 'CALENDAR' }],
+  expectedVersion: 3, airingId: 1042, version: 3,
   // A shop's delivery table; the product tool's rows are in EXTRA_ARGS (a different shape).
   countries: [{ country: 'BG', currency: 'EUR', fee: '5.00' }],
   // Merchant introductions. The instruction must be at most 90 days old and not in the future.
@@ -234,6 +253,8 @@ const EXTRA_ARGS = {
   // CONFIRMED that follows it is covered below.
   payware_operations_finalize_transaction: { status: 'EXECUTING', amount: '10.00', fee: '0.10', currency: 'EUR', transferType: 'INSTANT' },
   payware_products_update_audio: { title: 'Jingle' },
+  // Exactly one of valueId, value and remove, none of them required by the schema.
+  payware_categories_assign_value: { value: 'Winter' },
   // reasonL1 is optional in the institution's schema (a product brings its own) but a pw id needs it.
   payware_operations_process_transaction: { reasonL1: 'Test' },
   payware_utils_format_request: { jwtToken: 'x.y.z' },
@@ -367,18 +388,19 @@ describe('every tool reaches the route the server has', () => {
               // The annotations must agree with the route. A route-less tool is local; a read-only one
               // may only GET (the POSTs in READ_ONLY_POSTS render or look up and store nothing);
               // anything that PATCHes, PUTs or DELETEs overwrites or removes, which is what
-              // destructiveHint is for.
+              // destructiveHint is for. A request that itself says dryRun=true saves nothing.
               const hints = tool.annotations;
               const routes = routesOf(role.name, tool.name);
               if (routes.length === 0) {
                 assert.deepEqual([hints.readOnlyHint, hints.openWorldHint], [true, false], 'a local tool is read-only and closed-world');
               } else {
                 const method = routes[routes.length - 1].split(' ')[0];
+                const dryRun = payware.requests().at(-1).query?.dryRun === 'true';
                 assert.equal(hints.openWorldHint, true, 'a tool that calls payware is open-world');
                 if (hints.readOnlyHint) {
-                  assert.ok(method === 'GET' || READ_ONLY_POSTS.has(tool.name), `declared read-only, but sends ${method}`);
+                  assert.ok(method === 'GET' || dryRun || READ_ONLY_POSTS.has(tool.name), `declared read-only, but sends ${method}`);
                 }
-                if (['PATCH', 'PUT', 'DELETE'].includes(method)) {
+                if (['PATCH', 'PUT', 'DELETE'].includes(method) && !dryRun) {
                   assert.equal(hints.destructiveHint, true, `sends ${method}, so it is destructive`);
                 }
               }
@@ -551,6 +573,93 @@ describe('placement tools', () => {
       const params = Object.keys(tool.inputSchema.properties);
       assert.ok(!params.includes('privateKey') && !params.includes('partnerId'), `${tool.name} takes credentials as arguments`);
     }
+  });
+});
+
+describe('media plan tools', () => {
+  const call = async (name, args) => {
+    payware.reset();
+    return as('merchant', () => getMerchantTools().find(t => t.name === name).handler({ campaignId: CAMPAIGN, ...args }));
+  };
+  const spots = [{ buy: 'TV January', productId: PRODUCT, channel: 'Example One', airDate: '2027-01-11', startTime: '25:10' }];
+
+  test('a check saves nothing and sends the same plan as the apply that follows it', async () => {
+    await call('payware_campaigns_check_media_plan', { buys: SAMPLE.buys, spots });
+    assert.deepEqual(server.lastRequest.query, { dryRun: 'true' });
+    const checked = server.lastRequest.json;
+    assert.deepEqual(checked, { buys: SAMPLE.buys, spots });
+    const result = await call('payware_campaigns_apply_media_plan', { buys: SAMPLE.buys, spots, expectedVersion: 3 });
+    assert.ok(!result.isError);
+    assert.deepEqual(server.lastRequest.query, { expectedVersion: '3' });
+    assert.deepEqual(server.lastRequest.json, checked);
+  });
+
+  test('version 0, a campaign without a plan, is sent and not dropped as empty', async () => {
+    const result = await call('payware_campaigns_apply_media_plan', { buys: SAMPLE.buys, expectedVersion: 0 });
+    assert.equal(server.lastRequest.query.expectedVersion, '0');
+    assert.match(result.content[0].text, /ERR_MEDIA_PLAN_CHANGED/);
+  });
+
+  test('a wrong value is named by where it stands', async () => {
+    const result = await call('payware_campaigns_apply_media_plan', {
+      buys: SAMPLE.buys, spots: [{ ...spots[0], buy: 'TV Jan' }], expectedVersion: 3
+    });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /nothing was saved/);
+    assert.match(result.content[0].text, /Spots, row 1, Buy, "TV Jan": ERR_MEDIA_PLAN_UNKNOWN_BUY/);
+  });
+
+  test('results by a category name the category to payware', async () => {
+    await call('payware_campaigns_get_campaign_results', { from: '2027-01-01', breakdown: 'CATEGORY', categoryId: CATEGORY });
+    assert.deepEqual(server.lastRequest.query, { from: '2027-01-01', breakdown: 'CATEGORY', category: CATEGORY });
+  });
+});
+
+describe('categories', () => {
+  const lastBody = () => server.lastRequest.json;
+  const call = async (tools, name, args) => {
+    payware.reset();
+    return as(tools === 'isv' ? 'isv' : 'merchant', () => (tools === 'isv' ? getISVTools() : getMerchantTools()).find(t => t.name === name).handler(args));
+  };
+  const onBehalf = { merchantPartnerId: 'PZAYNMVE', oauth2Token: OAUTH2_TOKEN };
+
+  test('a value and a null reach payware from every tool that takes categories, for both roles', async () => {
+    // null takes a value off, so a tool that drops it would answer success and change nothing.
+    const categories = { Season: 'Winter', Margin: null };
+    const uses = [
+      ['payware_products_create_product', { name: 'Vase' }],
+      ['payware_products_update_product', { productId: PRODUCT }],
+      ['payware_campaigns_create_campaign', { name: 'Autumn' }],
+      ['payware_campaigns_update_campaign', { campaignId: CAMPAIGN, name: 'Autumn' }],
+      ['payware_products_create_placement', { productId: PRODUCT, name: 'Poster', medium: 'OUTDOOR', carriers: ['QR'] }],
+      ['payware_products_update_placement', { productId: PRODUCT, placementId: PLACEMENT, name: 'Poster', medium: 'OUTDOOR', carriers: ['QR'] }]
+    ];
+    for (const role of ['merchant', 'isv']) {
+      for (const [name, args] of uses) {
+        await call(role, name, { ...(role === 'isv' && onBehalf), ...args, categories });
+        assert.deepEqual(lastBody().categories, categories, `${role}/${name}`);
+        await call(role, name, { ...(role === 'isv' && onBehalf), ...args });
+        assert.ok(!('categories' in lastBody()), `${role}/${name}: left out must stay left out`);
+      }
+    }
+  });
+
+  test('archived false is sent, because it is what restores', async () => {
+    await call('merchant', 'payware_categories_update_category', { categoryId: CATEGORY, archived: false });
+    assert.deepEqual(lastBody(), { archived: false });
+    await call('merchant', 'payware_categories_update_value', { categoryId: CATEGORY, valueId: CATEGORY_VALUE, archived: false });
+    assert.deepEqual(lastBody(), { archived: false });
+  });
+
+  test('an ISV is offered only what payware lets it do', () => {
+    const names = getISVTools().map(t => t.name).filter(n => n.startsWith('payware_categories_')).sort();
+    assert.deepEqual(names, ['payware_categories_assign_value', 'payware_categories_list_categories']);
+  });
+
+  test('a refusal carries the error code', async () => {
+    const result = await call('merchant', 'payware_categories_assign_value', { categoryId: CATEGORY, items: [PRODUCT] });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /ERR_INVALID_CATEGORY/);
   });
 });
 

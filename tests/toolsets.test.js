@@ -34,6 +34,7 @@ describe('toolset membership', () => {
     assert.equal(toolsetOf('payware_products_create_placement'), 'placements');
     assert.equal(toolsetOf('payware_products_get_airing_calendar'), 'placements');
     assert.equal(toolsetOf('payware_campaigns_get_campaign_stats'), 'placements');
+    assert.equal(toolsetOf('payware_categories_assign_value'), 'categories');
     assert.equal(toolsetOf('payware_products_create_schedule'), 'products');
   });
 

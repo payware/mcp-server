@@ -51,6 +51,8 @@ export const IDS = {
   OAUTH2_TOKEN: 'test-oauth2-token',
   CAMPAIGN: 'cp12345678',
   PLACEMENT: 'pl12345678',
+  CATEGORY: 'ct12345678',
+  CATEGORY_VALUE: 'cv12345678',
   RULE: 17,
   RECOGNITION: 'rc12345678',
   // An institution's introduction and one of its confirmation requests (InstitutionIntroductionApiController).
@@ -147,9 +149,24 @@ const API_ROUTES = [
   ['GET', '/api/campaigns', 'listCampaigns', 'merchant'],
   ['POST', '/api/campaigns', 'createCampaign', 'merchant'],
   ['GET', `/api/campaigns/${SEG}/stats`, 'campaignStats', 'merchant'],
+  ['GET', `/api/campaigns/${SEG}/placements`, 'campaignPlacements', 'merchant'],
+  ['GET', `/api/campaigns/${SEG}/results`, 'campaignResults', 'merchant'],
+  ['GET', `/api/campaigns/${SEG}/media-plan`, 'getMediaPlan', 'merchant'],
+  ['PUT', `/api/campaigns/${SEG}/media-plan`, 'putMediaPlan', 'merchant'],
+  ['GET', `/api/campaigns/${SEG}/media-plan/imports`, 'listMediaPlanImports', 'merchant'],
+  ['GET', `/api/campaigns/${SEG}/media-plan/imports/${SEG}`, 'getMediaPlanImport', 'merchant'],
+  ['DELETE', `/api/campaigns/${SEG}/media-plan/spots/${SEG}`, 'cancelPlannedAiring', 'merchant'],
   ['GET', `/api/campaigns/${SEG}`, 'getCampaign', 'merchant'],
   ['PUT', `/api/campaigns/${SEG}`, 'updateCampaign', 'merchant'],
   ['DELETE', `/api/campaigns/${SEG}`, 'deleteCampaign', 'merchant'],
+
+  ['GET', '/api/categories', 'listCategories', 'merchant'],
+  ['POST', '/api/categories', 'createCategory', 'merchant'],
+  ['PUT', `/api/categories/${SEG}`, 'updateCategory', 'merchant'],
+  ['POST', `/api/categories/${SEG}/values`, 'createCategoryValue', 'merchant'],
+  ['PUT', `/api/categories/${SEG}/values/${SEG}`, 'updateCategoryValue', 'merchant'],
+  ['POST', `/api/categories/${SEG}/values/${SEG}/merge`, 'mergeCategoryValue', 'merchant'],
+  ['POST', `/api/categories/${SEG}/assignments`, 'assignCategory', 'merchant'],
 
   ['GET', '/api/data-retrieval/reports', 'listReports', 'reports'],
   ['POST', '/api/data-retrieval', 'runReport', 'reports'],
@@ -737,6 +754,35 @@ export class PaywareModel {
         // names one. An update naming neither date keeps the stored period (ProductService, 2026-11-11).
         if (startsBeforeToday(body.prData?.activeFrom)) return err(400, 'ERR_INVALID_ACTIVE_FROM_DATE');
         return null;
+      // CategoryService: only the merchant changes its categories; a call that gives a value names exactly one way.
+      case 'createCategory':
+      case 'updateCategory':
+      case 'createCategoryValue':
+      case 'updateCategoryValue':
+      case 'mergeCategoryValue':
+        if (caller.isv) return err(403, 'ERR_CATEGORIES_MERCHANT_ONLY');
+        if (req.method === 'POST' && route.name !== 'mergeCategoryValue' && !present(body.name)) return err(400, 'ERR_INVALID_CATEGORY');
+        if (present(body.name) && body.name.length > 50) return err(400, 'ERR_INVALID_CATEGORY');
+        if (route.name === 'createCategory' && !CATEGORY_KINDS.includes(body.appliesTo)) return err(400, 'ERR_INVALID_CATEGORY');
+        if (route.name === 'mergeCategoryValue' && !present(body.intoValueId)) return err(400, 'ERR_INVALID_CATEGORY');
+        return null;
+      case 'listCategories':
+        return present(req.query.appliesTo) && !CATEGORY_KINDS.includes(req.query.appliesTo) ? err(400, 'ERR_INVALID_CATEGORY') : null;
+      case 'assignCategory': {
+        const ways = [present(body.valueId), present(body.value), body.remove === true].filter(Boolean).length;
+        if (ways !== 1 || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 500) return err(400, 'ERR_INVALID_CATEGORY');
+        return null;
+      }
+      case 'putMediaPlan': {
+        const names = (body.buys ?? []).map(b => b.name);
+        const rows = (body.spots ?? []).flatMap((s, i) => names.includes(s.buy) ? [] : [{
+          sheet: 'Spots', row: i + 1, column: 'Buy', value: s.buy, errorCode: 'ERR_MEDIA_PLAN_UNKNOWN_BUY', message: 'No such media buy'
+        }]);
+        if (req.query.dryRun === 'true') return null;
+        // The version first, then the values one by one (MediaPlanService.apply).
+        if (req.query.expectedVersion !== '3') return err(409, 'ERR_MEDIA_PLAN_CHANGED');
+        return rows.length > 0 ? { status: 400, body: { errorCode: 'ERR_MEDIA_PLAN_ROWS', message: 'Some values are wrong', rows } } : null;
+      }
       case 'createSchedule':
       case 'updateSchedule':
         if (startsBeforeToday(body.dateFrom)) return err(400, 'ERR_INVALID_ACTIVE_FROM_DATE');
@@ -952,6 +998,26 @@ export class PaywareModel {
         };
       }
 
+      case 'listCategories': return { status: 200, body: [categoryDto(Boolean(req.caller.isv))] };
+      case 'createCategory': return { status: 201, body: { ...categoryDto(), ...body0(req), values: [] } };
+      case 'updateCategory':
+      case 'updateCategoryValue':
+      case 'mergeCategoryValue': return { status: 200, body: categoryDto() };
+      case 'createCategoryValue': return { status: 201, body: categoryDto() };
+      case 'assignCategory': return { status: 200, body: { changed: body0(req).items.length } };
+
+      case 'campaignPlacements':
+      case 'listMediaPlanImports': return { status: 200, body: [] };
+      case 'campaignResults': return { status: 200, body: { campaignId: a, payments: 12, netCost: { EUR: '800.00' }, buysWithoutCost: [] } };
+      case 'getMediaPlan': return { status: 200, body: { version: 3, buys: [], totals: [], channels: [], spots: [], flights: [], number: 0, size: 100, totalSpots: 0 } };
+      case 'getMediaPlanImport': return { status: 200, body: { version: 3, source: 'API', added: 1, changed: 0, cancelled: 0, changes: [] } };
+      case 'putMediaPlan': return {
+        status: 200,
+        body: req.query.dryRun === 'true' ? { version: 3, applicable: true, added: 1, changed: 0, cancelled: 0 }
+          : { version: 4, added: 1, changed: 0, cancelled: 0 }
+      };
+      case 'cancelPlannedAiring': return { status: 200, body: { version: 4, added: 0, changed: 0, cancelled: 1 } };
+
       case 'listShops': return {
         status: 200,
         body: [{ id: 1, name: 'Main store', code: 'SHOP01', ecommerce: false, isDefault: true, paymentProfileId: 1, paymentProfileName: 'Default', merchantId: 1, merchantName: 'Test Merchant', country: 'BG', countryOverridden: false }]
@@ -1074,6 +1140,15 @@ function introductionRefusal(body, caller) {
 }
 
 let linkSeq = 0;
+const CATEGORY_KINDS = ['PRODUCT', 'SHOP', 'CAMPAIGN', 'PLACEMENT'];
+
+/** As CategoryDTO: an ISV acting for the merchant is not told how many items have a value. */
+const categoryDto = (isv = false) => ({
+  categoryId: IDS.CATEGORY, appliesTo: 'PRODUCT', name: 'Season', archived: false,
+  values: [{ valueId: IDS.CATEGORY_VALUE, name: 'Winter', archived: false, ...(!isv && { items: 12 }) }],
+  createdAt: '2026-12-23T12:00:00Z', updatedAt: '2026-12-23T12:00:00Z'
+});
+
 const introductionLink = () => `https://my.payware.eu/introduction?token=test-link-${++linkSeq}`;
 
 /** IntroductionView (NON_NULL): the link only in a create or reissue answer. */

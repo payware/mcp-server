@@ -1,13 +1,15 @@
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { ADDS, CHANGES, CREATES, READS } from '../tool-annotations.js';
+import { CATEGORIES_FIELD } from '../categories/field.js';
 import { placementsRequest } from './api.js';
+import { MEDIA, mediaPlanSpecs } from './media-plan.js';
 
 /**
  * Campaigns, placements and airings, for a merchant and for an ISV acting for one.
  *
  * One definition per tool, built for either role by `placementTools(role)`. The two roles differ only
- * in how they authenticate and in what an ISV may see, so writing each of the 22 tools twice, as the
- * older product modules do, would be 22 chances for the copies to drift. The server routes are on
+ * in how they authenticate and in what an ISV may see, so writing each of them twice, as the
+ * older product modules do, would be as many chances for the copies to drift. The server routes are on
  * branch feature/placements: CampaignController, PlacementController, AiringController and
  * PlacementCalendarController; tests/tool-routes.test.js pins each tool to its route.
  *
@@ -101,24 +103,25 @@ const CAMPAIGN_FIELDS = {
   status: {
     type: 'string',
     enum: ['DRAFT', 'ACTIVE', 'ENDED'],
-    description: 'Descriptive only: it does not switch the placements on or off'
+    description: 'A draft stays a draft until it is made ACTIVE. After that the status answered follows the dates: PLANNED before startsOn, ENDED after endsOn. Setting ENDED ends the campaign today. It does not switch the placements on or off'
   },
-  externalRef: { type: 'string', description: "An agency's own campaign code, up to 100 characters", maxLength: 100 }
+  timeZone: { type: 'string', description: 'IANA time zone of its dates and of the days and hours in its results, e.g. Europe/Berlin. Default UTC' },
+  externalRef: { type: 'string', description: "An agency's own campaign code, up to 100 characters", maxLength: 100 },
+  categories: CATEGORIES_FIELD
 };
 
-const MEDIA = ['PRINT', 'PACKAGING', 'OUTDOOR', 'IN_STORE', 'EVENT', 'TV', 'RADIO', 'STREAMING', 'ONLINE', 'SOCIAL', 'EMAIL', 'SMS', 'OTHER'];
 const CARRIERS = ['QR', 'BARCODE', 'NFC', 'BLE', 'LINK', 'SMS', 'SOUNDBITE'];
 
 const PLACEMENT_FIELDS = {
   name: { type: 'string', description: 'Placement name, up to 100 characters, e.g. "Sofia metro posters, October"', maxLength: 100 },
   campaignId: { ...CAMPAIGN_ID, description: 'The campaign it belongs to, if any (cp + 8 characters)' },
-  medium: { type: 'string', enum: MEDIA, description: 'What the placement is' },
+  medium: { type: 'string', enum: MEDIA, description: 'What the placement is. TV is linear TV, CTV an app on a connected TV, BVOD a broadcaster\'s video on demand' },
   carriers: {
     type: 'array',
     items: { type: 'string', enum: CARRIERS },
     minItems: 1,
     maxItems: 7,
-    description: 'The methods that carry the placement ID to a payer. SOUNDBITE airs the product\'s audio and needs airing rules'
+    description: 'The methods that carry the placement ID to a payer. SOUNDBITE airs the product\'s audio and needs airing rules or a media plan'
   },
   channel: { type: 'string', description: 'Descriptive, e.g. the TV channel or the website, up to 100 characters', maxLength: 100 },
   location: { type: 'string', description: 'Descriptive, e.g. the venue or the address, up to 255 characters', maxLength: 255 },
@@ -133,7 +136,8 @@ const PLACEMENT_FIELDS = {
     description: 'Whether it is in use. Governs airing and soundbite attribution; a printed code keeps resolving until the placement is deleted'
   },
   activeFrom: { type: 'string', description: "Start of its active window, ISO-8601 with an offset. Empty means the product's" },
-  activeTo: { type: 'string', description: "End of its active window, ISO-8601 with an offset. Empty means the product's" }
+  activeTo: { type: 'string', description: "End of its active window, ISO-8601 with an offset. Empty means the product's" },
+  categories: CATEGORIES_FIELD
 };
 
 const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
@@ -183,7 +187,7 @@ const AIRING_RULE = {
 const enc = encodeURIComponent;
 
 /** The arguments named in `fields` that were given, as a request body. */
-function pick(args, fields) {
+export function pick(args, fields) {
   return Object.fromEntries(Object.keys(fields).filter(k => args[k] !== undefined).map(k => [k, args[k]]));
 }
 
@@ -191,10 +195,16 @@ export function json(title, data) {
   return [{ type: 'text', text: `**${title}**\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\`` }];
 }
 
+/** A refused airing rule by its index, or a refused value of a media plan by where it stands. */
+function refusedRow(r) {
+  const where = r.sheet ? [r.sheet, r.row && `row ${r.row}`, r.column, r.value && `"${r.value}"`].filter(Boolean).join(', ') : `#${r.index}`;
+  return `- ${where}: ${r.errorCode} - ${r.message}`;
+}
+
 export function failure(toolName, result) {
   const e = result.error;
   const rows = Array.isArray(e.details?.rows) && e.details.rows.length > 0
-    ? `\n\n**Refused rules (nothing was saved):**\n${e.details.rows.map(r => `- #${r.index}: ${r.errorCode} - ${r.message}`).join('\n')}`
+    ? `\n\n**Refused (nothing was saved):**\n${e.details.rows.map(refusedRow).join('\n')}`
     : '';
   const lines = [
     `**${toolName} failed**`,
@@ -221,12 +231,13 @@ function image(placementId, result) {
   return [{ type: 'text', text: `**Image of placement ${placementId}** (${type || 'unknown type'}, ${bytes.length} bytes)\n\n${bytes.toString('utf8')}` }];
 }
 
-function define(role, spec) {
+/** One tool for a role. `notes` replaces the role's closing note, which speaks of campaigns and placements. */
+export function defineTool(role, spec, notes = {}) {
   const r = ROLES[role];
   return {
     name: spec.name,
     annotations: spec.annotations,
-    description: `${spec.description}${r.note}`,
+    description: `${spec.description}${notes[role] ?? r.note}`,
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -280,7 +291,7 @@ const SPECS = [
     name: 'payware_campaigns_update_campaign',
     annotations: CHANGES,
     title: 'Campaign replaced',
-    description: '**Replace** a campaign\'s details. An omitted startsOn, endsOn or externalRef is cleared; an omitted status keeps the current one. Get the campaign first and send every value you want to keep.\n\n**Endpoint:** PUT /campaigns/{campaignId} (PRM plan)',
+    description: '**Replace** a campaign\'s details. An omitted startsOn, endsOn or externalRef is cleared; an omitted status, timeZone or category keeps the current one. Get the campaign first and send every value you want to keep.\n\n**Endpoint:** PUT /campaigns/{campaignId} (PRM plan)',
     properties: { campaignId: CAMPAIGN_ID, ...CAMPAIGN_FIELDS },
     required: ['campaignId', 'name'],
     request: (a) => ({ method: 'PUT', path: `/campaigns/${enc(a.campaignId)}`, body: pick(a, CAMPAIGN_FIELDS) })
@@ -299,11 +310,14 @@ const SPECS = [
     name: 'payware_campaigns_get_campaign_stats',
     annotations: READS,
     title: 'Campaign results',
-    description: 'A campaign\'s results over [from, to): offers shown when a bank resolved one of its placement IDs (resolutions), offers shown after a recognised soundbite tap (recognitions), payments started (transactions) and confirmed, and confirmed amounts by currency.\n\n**Endpoint:** GET /campaigns/{campaignId}/stats (PRM plan)',
+    description: 'A campaign\'s results over [from, to): offers shown when a bank resolved one of its placement IDs (resolutions), offers shown after a recognised soundbite tap (recognitions), payments started (transactions) and confirmed, and what payers paid in the confirmed ones, without tips, by currency.\n\n**Endpoint:** GET /campaigns/{campaignId}/stats (PRM plan)',
     properties: { campaignId: CAMPAIGN_ID, ...STATS_RANGE },
     required: ['campaignId'],
     request: (a) => ({ method: 'GET', path: `/campaigns/${enc(a.campaignId)}/stats`, query: { from: a.from, to: a.to } })
   },
+
+  // The media plan and what it brought: /campaigns/{campaignId}/media-plan and /results
+  ...mediaPlanSpecs(CAMPAIGN_ID),
 
   // Placements: /products/{productId}/placements
   {
@@ -323,7 +337,7 @@ const SPECS = [
     name: 'payware_products_create_placement',
     annotations: CREATES,
     title: 'Placement created',
-    description: 'Create a placement for a product; a product has no limit on its placements. The response carries its placementId, which goes on the medium wherever the product ID would: a QR code (its payware link, or payware:{placementId}), an NFC tag, a BLE beacon, a link, a barcode or an SMS. A bank resolving it pays for the product, and the payment is attributed to the placement. For a SOUNDBITE carrier, add airing rules so taps during the airing are attributed.\n\n**Endpoint:** POST /products/{productId}/placements (PRM plan)',
+    description: 'Create a placement for a product; a product has no limit on its placements. The response carries its placementId, which goes on the medium wherever the product ID would: a QR code (its payware link, or payware:{placementId}), an NFC tag, a BLE beacon, a link, a barcode or an SMS. A bank resolving it pays for the product, and the payment is attributed to the placement. For a SOUNDBITE carrier, add airing rules, or book it in the campaign\'s media plan, so taps during the airing are attributed.\n\n**Endpoint:** POST /products/{productId}/placements (PRM plan)',
     properties: { productId: PRODUCT_ID, ...PLACEMENT_FIELDS },
     required: ['productId', 'name', 'medium', 'carriers'],
     request: (a) => ({ method: 'POST', path: `/products/${enc(a.productId)}/placements`, body: pick(a, PLACEMENT_FIELDS) })
@@ -341,7 +355,7 @@ const SPECS = [
     name: 'payware_products_update_placement',
     annotations: CHANGES,
     title: 'Placement replaced',
-    description: '**Replace** a placement\'s details. Every field is replaced, so an omitted optional field is cleared - an omitted campaignId detaches it from its campaign; an omitted active keeps the current value. Get the placement first and send every value you want to keep. The placement ID does not change, so printed codes keep working.\n\n**Endpoint:** PUT /products/{productId}/placements/{placementId} (PRM plan)',
+    description: '**Replace** a placement\'s details. Every field is replaced, so an omitted optional field is cleared - an omitted campaignId detaches it from its campaign; an omitted active or category keeps the current value. Get the placement first and send every value you want to keep. The placement ID does not change, so printed codes keep working.\n\n**Endpoint:** PUT /products/{productId}/placements/{placementId} (PRM plan)',
     properties: { productId: PRODUCT_ID, placementId: PLACEMENT_ID, ...PLACEMENT_FIELDS },
     required: ['productId', 'placementId', 'name', 'medium', 'carriers'],
     request: (a) => ({
@@ -384,7 +398,7 @@ const SPECS = [
     name: 'payware_products_get_placement_stats',
     annotations: READS,
     title: 'Placement results',
-    description: 'A placement\'s results over [from, to): offers shown when a bank resolved its ID (resolutions), offers shown after a recognised soundbite tap (recognitions), payments started (transactions) and confirmed, and confirmed amounts by currency.\n\n**Endpoint:** GET /products/{productId}/placements/{placementId}/stats (PRM plan)',
+    description: 'A placement\'s results over [from, to): offers shown when a bank resolved its ID (resolutions), offers shown after a recognised soundbite tap (recognitions), payments started (transactions) and confirmed, and what payers paid in the confirmed ones, without tips, by currency.\n\n**Endpoint:** GET /products/{productId}/placements/{placementId}/stats (PRM plan)',
     properties: { productId: PRODUCT_ID, placementId: PLACEMENT_ID, ...STATS_RANGE },
     required: ['productId', 'placementId'],
     request: (a) => ({
@@ -399,7 +413,7 @@ const SPECS = [
     name: 'payware_products_list_airings',
     annotations: READS,
     title: 'Airing rules',
-    description: 'List a placement\'s airing rules. A rule is a recurrence with time windows, in an IANA time zone; a soundbite tap during an airing is attributed to the placement.\n\n**Endpoint:** GET /products/{productId}/placements/{placementId}/airings',
+    description: 'List a placement\'s airing rules. A rule is a recurrence with time windows, in an IANA time zone; a soundbite tap during an airing is attributed to the placement. A placement in a media plan has none: its airings are in payware_campaigns_get_media_plan.\n\n**Endpoint:** GET /products/{productId}/placements/{placementId}/airings',
     properties: { productId: PRODUCT_ID, placementId: PLACEMENT_ID },
     required: ['productId', 'placementId'],
     request: (a) => ({ method: 'GET', path: `/products/${enc(a.productId)}/placements/${enc(a.placementId)}/airings` })
@@ -408,7 +422,7 @@ const SPECS = [
     name: 'payware_products_create_airing',
     annotations: CREATES,
     title: 'Airing rule added',
-    description: 'Add an airing rule to a placement: up to 100 rules per placement. Example: "daily 08:00-08:30 and 15:40-16:10" is one DAILY rule with two windows. Check `warnings` in the response: AIRING_OVERLAP means another soundbite placement of the same product airs at the same time in an overlapping region, and a tap then is attributed to neither.\n\n**Endpoint:** POST /products/{productId}/placements/{placementId}/airings (PRM plan)',
+    description: 'Add an airing rule to a placement: up to 100 rules per placement. A placement in a media plan takes none (409 ERR_PLACEMENT_HAS_MEDIA_PLAN). Example: "daily 08:00-08:30 and 15:40-16:10" is one DAILY rule with two windows. Check `warnings` in the response: AIRING_OVERLAP means another soundbite placement of the same product airs at the same time in an overlapping region, and a tap then is attributed to neither.\n\n**Endpoint:** POST /products/{productId}/placements/{placementId}/airings (PRM plan)',
     properties: { productId: PRODUCT_ID, placementId: PLACEMENT_ID, ...AIRING_RULE_FIELDS },
     required: ['productId', 'placementId', 'frequency', 'startDate', 'windows'],
     request: (a) => ({
@@ -438,7 +452,7 @@ const SPECS = [
     name: 'payware_products_get_next_airings',
     annotations: READS,
     title: 'Next airings',
-    description: 'A placement\'s next airings, each in its rule\'s time zone so daylight-saving shifts are visible. Use it to check a rule does what was meant before relying on it.\n\n**Endpoint:** GET /products/{productId}/placements/{placementId}/airings/next',
+    description: 'A placement\'s next airings, each in its own time zone so daylight-saving shifts are visible. One from the campaign\'s media plan carries spotId in place of ruleId. Use it to check a rule does what was meant before relying on it.\n\n**Endpoint:** GET /products/{productId}/placements/{placementId}/airings/next',
     properties: {
       productId: PRODUCT_ID,
       placementId: PLACEMENT_ID,
@@ -487,7 +501,7 @@ const SPECS = [
     name: 'payware_products_get_airing_calendar',
     annotations: READS,
     title: 'Airing calendar',
-    description: 'Every airing of the merchant\'s placements between from and to, across all products, ordered by start time and each in its rule\'s time zone. Answers "what is on air this week" in one call. The range may span at most 400 days.\n\n**Endpoint:** GET /placements/calendar',
+    description: 'Every airing of the merchant\'s placements between from and to, across all products, ordered by start time and each in its own time zone. An airing carries the ruleId it repeats by, or the spotId it has in a media plan. Answers "what is on air this week" in one call. The range may span at most 400 days.\n\n**Endpoint:** GET /placements/calendar',
     properties: {
       from: { type: 'string', description: `Start of the range: ${RANGE_FORMS}` },
       to: { type: 'string', description: 'End of the range, after from, in the same forms' }
@@ -506,5 +520,5 @@ export function placementTools(role) {
   if (!ROLES[role]) {
     throw new Error(`No placement tools for role ${role}`);
   }
-  return SPECS.map(spec => define(role, spec));
+  return SPECS.map(spec => defineTool(role, spec));
 }

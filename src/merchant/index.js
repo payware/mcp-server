@@ -30,6 +30,7 @@ import { merchantPOITools } from './poi/index.js';
 
 // Campaigns, placements and airings - one definition shared by merchants and ISVs
 import { placementTools } from '../shared/placements/tools.js';
+import { categoryTools } from '../shared/categories/tools.js';
 
 // Delivery settings of shops and products - shared by merchants and ISVs
 import { deliveryTools } from '../shared/delivery/tools.js';
@@ -75,6 +76,7 @@ export const merchantTools = [
 
   // Campaigns, placements and airings
   ...placementTools('merchant'),
+  ...categoryTools('merchant'),
 
   // Delivery settings (shops and products)
   ...deliveryTools('merchant')

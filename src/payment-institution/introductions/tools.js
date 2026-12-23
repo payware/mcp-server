@@ -236,7 +236,7 @@ ${CALLBACK_NOTE} (Pre-confirmed only.)
 
 ${ENABLED_NOTE}
 
-**Refusals:** 400 ERR_INVALID_LEGAL_FORM, ERR_CONFIRMATION_INSTRUCTION_INVALID, ERR_INVALID_IDEMPOTENCY_KEY; 409 ERR_INTRODUCTION_EXISTS (a pending introduction to this email), ERR_CONFIRMATION_ACCOUNT_NOT_AT_INSTITUTION (an account the institution does not hold), ERR_IDEMPOTENCY_KEY_IN_PROGRESS; 422 ERR_IDEMPOTENCY_KEY_REUSED.
+**Refusals:** 400 ERR_INVALID_LEGAL_FORM, ERR_CONFIRMATION_INSTRUCTION_INVALID, ERR_INVALID_IDEMPOTENCY_KEY, ERR_EMAIL_DOMAIN_NOT_FOUND (the domain of the email does not exist: check it for a typo); 409 ERR_INTRODUCTION_EXISTS (a pending introduction to this email), ERR_CONFIRMATION_ACCOUNT_NOT_AT_INSTITUTION (an account the institution does not hold), ERR_IDEMPOTENCY_KEY_IN_PROGRESS; 422 ERR_IDEMPOTENCY_KEY_REUSED.
 
 **The link is in this answer only**: no list or get returns it. Next: payware_introductions_get to follow it.`,
     properties: { ...INTRODUCTION_FIELDS, idempotencyKey: IDEMPOTENCY_KEY },

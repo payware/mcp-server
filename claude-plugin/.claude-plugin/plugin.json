@@ -1,6 +1,6 @@
 {
   "name": "payware",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "description": "Build and run payware integrations from Claude Code: payments, products, shops, reports, callbacks and payment links, in the sandbox and in production.",
   "author": {
     "name": "payware",
@@ -71,7 +71,7 @@
     "toolsets": {
       "type": "string",
       "title": "Toolsets",
-      "description": "Optional, comma-separated, to load fewer tools: auth, transactions, products, placements, data, logs, poi, shops, onboarding, utils, payer. Empty loads every tool of your partner type."
+      "description": "Optional, comma-separated, to load fewer tools: auth, transactions, products, placements, categories, data, logs, poi, shops, onboarding, utils, payer. Empty loads every tool of your partner type."
     }
   }
 }

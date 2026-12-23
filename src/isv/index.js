@@ -34,6 +34,7 @@ import { isvShopTools } from './shops/index.js';
 
 // Campaigns, placements and airings - one definition shared by merchants and ISVs
 import { placementTools } from '../shared/placements/tools.js';
+import { categoryTools } from '../shared/categories/tools.js';
 
 // Delivery settings of shops and products, on behalf of the merchant
 import { deliveryTools } from '../shared/delivery/tools.js';
@@ -84,6 +85,7 @@ export const isvTools = [
 
   // Campaigns, placements and airings, on behalf of the merchant
   ...placementTools('isv'),
+  ...categoryTools('isv'),
 
   // Delivery settings (shops and products), on behalf of the merchant
   ...deliveryTools('isv'),

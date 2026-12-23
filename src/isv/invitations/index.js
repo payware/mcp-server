@@ -221,6 +221,9 @@ legal forms are jurisdiction-specific, so fetch them for the merchant's own juri
 or the merchant has already authorized you. Neither is fixed by retrying - list the invitations and
 look at what is already there.
 
+**400 ERR_EMAIL_DOMAIN_NOT_FOUND:** the domain of the email address does not exist. Check the address
+for a typo; retrying the same address gives the same answer.
+
 **The link is in this response only.** payware stores the invitation token hashed, so no later read
 (get or list) returns it. Lost it? Resend the invitation in the payware portal (payware emails a new
 link) or re-issue the pending ones there: either mints a new link and the old one stops working.

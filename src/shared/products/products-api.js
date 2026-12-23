@@ -148,6 +148,7 @@ export async function createProduct({
   shop,
   prData = {},
   prOptions = {},
+  categories,
   partnerType,
   useSandbox = true,
   ...authParams
@@ -170,6 +171,7 @@ export async function createProduct({
   if (upc) requestBody.upc = upc;
   if (Object.keys(prData).length > 0) requestBody.prData = prData;
   if (Object.keys(prOptions).length > 0) requestBody.prOptions = prOptions;
+  if (categories !== undefined) requestBody.categories = categories;
 
   const minimizedBody = createMinimizedJSON(requestBody);
   const headers = await createAuthHeaders(partnerType, { ...authParams, requestBody: minimizedBody });
@@ -298,6 +300,7 @@ export async function updateProduct({
   shop,
   prData = {},
   prOptions = {},
+  categories,
   partnerType,
   useSandbox = true,
   ...authParams
@@ -309,7 +312,9 @@ export async function updateProduct({
   const requestBody = compact({
     name, shop, shortDescription, longDescription, sku, upc, shippable, quickPay, active,
     prData: compactOrNothing(prData),
-    prOptions: compactOrNothing(prOptions)
+    prOptions: compactOrNothing(prOptions),
+    // Sent as given: a null inside it takes that category's value off.
+    categories
   });
 
   const minimizedBody = createMinimizedJSON(requestBody);
