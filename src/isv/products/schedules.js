@@ -5,6 +5,9 @@ import {
   updatePriceSchedule,
   deletePriceSchedule
 } from '../../shared/products/products-api.js';
+import {
+  SCHEDULE_TIME_PROPS, SCHEDULE_TIME_RULES, SCHEDULE_UPDATE_RULES, describeScheduleTimes, scheduleTimes
+} from '../../shared/products/schedule-fields.js';
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { PRICE_CORRECTION_TYPES, CORRECTION_TYPES } from '../../shared/products/products-api.js';
 import { CHANGES, CREATES, READS } from '../../shared/tool-annotations.js';
@@ -49,7 +52,7 @@ function validateISVAuth(args) {
 export const createScheduleTool = {
   name: "payware_products_create_schedule",
   annotations: CREATES,
-  description: "Create a price schedule for a merchant's product (ISV operation). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: `Create a price schedule for a merchant's product (ISV operation): once, or daily, weekly or monthly at times of day (a deal of the hour, a happy hour). ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).`,
 
   inputSchema: {
     type: "object",
@@ -82,16 +85,7 @@ export const createScheduleTool = {
         description: "Correction value (positive number with max 2 decimals)",
         default: "0.00"
       },
-      dateFrom: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule start date (YYYY-MM-DD format)"
-      },
-      dateTo: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule end date (YYYY-MM-DD format)"
-      },
+      ...SCHEDULE_TIME_PROPS,
       useSandbox: {
         type: "boolean",
         description: "Use sandbox environment",
@@ -102,7 +96,7 @@ export const createScheduleTool = {
   },
 
   async handler(args) {
-    const { productId, description, priceCorrection, correctionType, correctionValue, dateFrom, dateTo, useSandbox = true } = args;
+    const { productId, description, priceCorrection, correctionType, correctionValue, useSandbox = true } = args;
     const { isvPartnerId, privateKey, merchantPartnerId, oauth2Token } = validateISVAuth(args);
 
     if (!productId) {
@@ -116,8 +110,7 @@ export const createScheduleTool = {
         priceCorrection,
         correctionType,
         correctionValue,
-        dateFrom,
-        dateTo,
+        ...scheduleTimes(args),
         partnerType: 'isv',
         isvPartnerId,
         privateKey,
@@ -145,8 +138,7 @@ export const createScheduleTool = {
 - Sale Price: ${schedule.salePrice}
 
 **Active Period:**
-- From: ${schedule.dateFrom}
-- To: ${schedule.dateTo}
+${describeScheduleTimes(schedule)}
 
 **ISV Integration Details:**
 - ISV Partner: ${isvPartnerId}
@@ -219,7 +211,7 @@ export const getSchedulesTool = {
           `**Schedule ${schedule.id}:**
 - Description: ${schedule.description || 'No description'}
 - Type: ${schedule.priceCorrection} ${schedule.correctionValue}${schedule.correctionType === 'PERCENTAGE' ? '%' : ''}
-- Period: ${schedule.dateFrom} to ${schedule.dateTo}
+${describeScheduleTimes(schedule)}
 - Sale Price: ${schedule.salePrice}`
         ).join('\n\n');
       } else {
@@ -321,8 +313,7 @@ export const getScheduleTool = {
 - Sale Price: ${schedule.salePrice}
 
 **Active Period:**
-- From: ${schedule.dateFrom}
-- To: ${schedule.dateTo}`
+${describeScheduleTimes(schedule)}`
         }]
       };
     } catch (error) {
@@ -346,7 +337,7 @@ export const getScheduleTool = {
 export const updateScheduleTool = {
   name: "payware_products_update_schedule",
   annotations: CHANGES,
-  description: "Update an existing price schedule (ISV operation). Only provide the fields you want to change: payware keeps every stored value the request leaves out. With neither dateFrom nor dateTo the schedule's period stays as stored; with one of them the other is worked out as on create (dateFrom alone: the period runs one month from it; dateTo alone: it starts one month before dateTo, or today if that is later), and a start before today is refused (ERR_INVALID_ACTIVE_FROM_DATE). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: `Update an existing price schedule (ISV operation). ${SCHEDULE_UPDATE_RULES} ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).`,
 
   inputSchema: {
     type: "object",
@@ -380,16 +371,7 @@ export const updateScheduleTool = {
         type: "string",
         description: "Correction value (positive number with max 2 decimals)"
       },
-      dateFrom: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule start date (YYYY-MM-DD format)"
-      },
-      dateTo: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule end date (YYYY-MM-DD format)"
-      },
+      ...SCHEDULE_TIME_PROPS,
       useSandbox: {
         type: "boolean",
         description: "Use sandbox environment",
@@ -400,7 +382,7 @@ export const updateScheduleTool = {
   },
 
   async handler(args) {
-    const { productId, scheduleId, description, priceCorrection, correctionType, correctionValue, dateFrom, dateTo, useSandbox = true } = args;
+    const { productId, scheduleId, description, priceCorrection, correctionType, correctionValue, useSandbox = true } = args;
     const { isvPartnerId, privateKey, merchantPartnerId, oauth2Token } = validateISVAuth(args);
 
     try {
@@ -411,8 +393,7 @@ export const updateScheduleTool = {
         priceCorrection,
         correctionType,
         correctionValue,
-        dateFrom,
-        dateTo,
+        ...scheduleTimes(args),
         partnerType: 'isv',
         isvPartnerId,
         privateKey,
@@ -434,7 +415,10 @@ export const updateScheduleTool = {
 - Description: ${schedule.description || 'No description'}
 - Type: ${schedule.priceCorrection} (${schedule.correctionType})
 - Value: ${schedule.correctionValue}${schedule.correctionType === 'PERCENTAGE' ? '%' : ''}
-- Sale Price: ${schedule.salePrice}`
+- Sale Price: ${schedule.salePrice}
+
+**Active Period:**
+${describeScheduleTimes(schedule)}`
         }]
       };
     } catch (error) {

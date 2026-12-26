@@ -1,3 +1,4 @@
+import { scheduleTimes } from './schedule-fields.js';
 import axios from 'axios';
 import { createJWTToken } from '../../core/auth/jwt-token.js';
 import { createJWTForPartner } from '../../core/auth/jwt-factory.js';
@@ -444,11 +445,9 @@ export async function createPriceSchedule({
   priceCorrection = PRICE_CORRECTION_TYPES.DISCOUNT,
   correctionType = CORRECTION_TYPES.PERCENTAGE,
   correctionValue = '0.00',
-  dateFrom,
-  dateTo,
   partnerType,
   useSandbox = true,
-  ...authParams
+  ...rest
 }) {
   if (!productId) {
     throw new Error('productId is required');
@@ -461,11 +460,10 @@ export async function createPriceSchedule({
   };
 
   if (description) requestBody.description = description;
-  if (dateFrom) requestBody.dateFrom = dateFrom;
-  if (dateTo) requestBody.dateTo = dateTo;
+  Object.assign(requestBody, scheduleTimes(rest));
 
   const minimizedBody = createMinimizedJSON(requestBody);
-  const headers = await createAuthHeaders(partnerType, { ...authParams, requestBody: minimizedBody });
+  const headers = await createAuthHeaders(partnerType, { ...rest, requestBody: minimizedBody });
   const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
 
   try {
@@ -576,11 +574,9 @@ export async function updatePriceSchedule({
   priceCorrection,
   correctionType,
   correctionValue,
-  dateFrom,
-  dateTo,
   partnerType,
   useSandbox = true,
-  ...authParams
+  ...rest
 }) {
   if (!productId) {
     throw new Error('productId is required');
@@ -589,14 +585,15 @@ export async function updatePriceSchedule({
     throw new Error('scheduleId is required');
   }
 
-  // Only what the caller gave: payware keeps every stored value the request leaves out (server
-  // ScheduleService since 2026-11-11, d3ee6ae3). With neither date the period stays as stored; with one
-  // or both it is worked out as on create. Until 2.2.0 this read the product and the schedule and sent
-  // the schedule whole, echoing a start date the server refuses once it is in the past.
-  const requestBody = compact({ description, priceCorrection, correctionType, correctionValue, dateFrom, dateTo });
+  // Only what the caller gave: payware keeps every stored value the request leaves out. An empty list is sent,
+  // because it clears the stored one.
+  const requestBody = {
+    ...compact({ description, priceCorrection, correctionType, correctionValue }),
+    ...scheduleTimes(rest)
+  };
 
   const minimizedBody = createMinimizedJSON(requestBody);
-  const headers = await createAuthHeaders(partnerType, { ...authParams, requestBody: minimizedBody });
+  const headers = await createAuthHeaders(partnerType, { ...rest, requestBody: minimizedBody });
   const baseUrl = useSandbox ? getSandboxUrl() : getProductionUrl();
 
   try {

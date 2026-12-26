@@ -1066,6 +1066,57 @@ describe('as a client sees the tools', () => {
     assert.deepEqual(server.lastRequest.json, { description: 'Late hour' });
   });
 
+  test('create_schedule sends times and recurrence for both roles, and leaves out what was not given', async () => {
+    const times = {
+      dateFrom: '2027-03-01', dateTo: '2027-05-31', frequency: 'WEEKLY', repeatEvery: 2, daysOfWeek: ['FRIDAY', 'SATURDAY'],
+      windows: [{ start: '17:00', end: '19:00' }, { start: '21:00', end: '01:00' }], excludedDates: ['2027-04-30']
+    };
+    const body = { priceCorrection: 'DISCOUNT', correctionType: 'PERCENTAGE', correctionValue: '20', ...times };
+    await call('merchant', 'payware_products_create_schedule', { productId: 'pr12345678', correctionValue: '20', ...times });
+    assert.deepEqual(server.lastRequest.json, body);
+    assert.equal(server.lastRequest.contentHashMatches, true);
+    await call('isv', 'payware_products_create_schedule', { ...ISV_AUTH, productId: 'pr12345678', correctionValue: '20', ...times });
+    assert.deepEqual(server.lastRequest.json, body);
+
+    await call('merchant', 'payware_products_create_schedule', {
+      productId: 'pr12345678', correctionValue: '20', dateFrom: '2027-01-10 14:00', dateTo: '2027-01-10 15:00'
+    });
+    assert.deepEqual(server.lastRequest.json, {
+      priceCorrection: 'DISCOUNT', correctionType: 'PERCENTAGE', correctionValue: '20', dateFrom: '2027-01-10 14:00', dateTo: '2027-01-10 15:00'
+    });
+  });
+
+  test('update_schedule sends an empty list, which clears the stored one', async () => {
+    for (const [role, auth] of [['merchant', {}], ['isv', ISV_AUTH]]) {
+      await call(role, 'payware_products_update_schedule', { ...auth, productId: 'pr12345678', scheduleId: 11, excludedDates: [], monthWeek: -1, monthWeekday: 'FRIDAY' });
+      assert.deepEqual(server.lastRequest.json, { monthWeek: -1, monthWeekday: 'FRIDAY', excludedDates: [] });
+    }
+  });
+
+  test('a schedule is described by its local times, its rule and when it applies next', async () => {
+    const { describeScheduleTimes } = await import('../src/shared/products/schedule-fields.js');
+    const schedule = {
+      localFrom: '2027-03-01', localTo: '2027-05-31', timeZone: 'Europe/Sofia', frequency: 'MONTHLY', repeatEvery: 2, monthWeek: -1,
+      monthWeekday: 'FRIDAY', windows: [{ start: '17:00', end: '19:00' }], excludedDates: ['2027-03-26'], running: false,
+      nextWindow: { startsAt: '2027-05-28T17:00:00+03:00', endsAt: '2027-05-28T19:00:00+03:00' }
+    };
+    const said = describeScheduleTimes(schedule);
+    assert.match(said, /From: 2027-03-01\n- To: 2027-05-31\n- Time zone: Europe\/Sofia/);
+    assert.match(said, /Repeats: MONTHLY, every 2 on the last FRIDAY at 17:00-19:00 except 2027-03-26/);
+    assert.match(said, /Next: 2027-05-28T17:00:00\+03:00 to 2027-05-28T19:00:00\+03:00/);
+    assert.match(describeScheduleTimes({ ...schedule, running: true }), /Applies now, until 2027-05-28T19:00:00\+03:00/);
+    assert.match(describeScheduleTimes({ ...schedule, nextWindow: undefined }), /Over/);
+    assert.doesNotMatch(describeScheduleTimes({ ...schedule, frequency: 'ONCE' }), /Repeats/);
+    const free = { ...schedule, salePrice: '0.00', regularPrice: '10.00', running: false, nextWindow: undefined };
+    assert.match(describeScheduleTimes(free), /Not applied/, 'not Over: a lower correction would make it apply');
+    assert.equal(describeScheduleTimes({ dateFrom: 'a', dateTo: 'b' }), '- From: a\n- To: b');
+  });
+
+  test('the institution tools say when a scheduled price may change', async () => {
+    const { quoteTool } = await import('../src/payment-institution/transactions/quote.js');
+    assert.match(quoteTool.description, /priceValidUntil/);
+  });
+
   test('an update naming a start before today is refused, as payware refuses it', async () => {
     const result = await call('merchant', 'payware_products_update_product', { productId: 'pr12345678', activeFrom: '2020-01-01' });
     assert.equal(result.isError, true);

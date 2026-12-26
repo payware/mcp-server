@@ -5,6 +5,9 @@ import {
   updatePriceSchedule,
   deletePriceSchedule
 } from '../../shared/products/products-api.js';
+import {
+  SCHEDULE_TIME_PROPS, SCHEDULE_TIME_RULES, SCHEDULE_UPDATE_RULES, describeScheduleTimes, scheduleTimes
+} from '../../shared/products/schedule-fields.js';
 import { getPartnerIdSafe, getPrivateKeySafe } from '../../config/env.js';
 import { PRICE_CORRECTION_TYPES, CORRECTION_TYPES } from '../../shared/products/products-api.js';
 import { CHANGES, CREATES, READS } from '../../shared/tool-annotations.js';
@@ -15,7 +18,7 @@ import { CHANGES, CREATES, READS } from '../../shared/tool-annotations.js';
 export const createScheduleTool = {
   name: "payware_products_create_schedule",
   annotations: CREATES,
-  description: "Create a price schedule for a product to manage time-based pricing. Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: `Create a price schedule for a product to manage time-based pricing: once, or daily, weekly or monthly at times of day (a deal of the hour, a happy hour). ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).`,
 
   inputSchema: {
     type: "object",
@@ -47,16 +50,7 @@ export const createScheduleTool = {
         description: "Correction value (positive number with max 2 decimals)",
         default: "0.00"
       },
-      dateFrom: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule start date (YYYY-MM-DD format)"
-      },
-      dateTo: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule end date (YYYY-MM-DD format)"
-      },
+      ...SCHEDULE_TIME_PROPS,
       partnerId: {
         type: "string",
         description: "Merchant partner ID (uses PAYWARE_PARTNER_ID env var as default)",
@@ -82,8 +76,6 @@ export const createScheduleTool = {
       priceCorrection = PRICE_CORRECTION_TYPES.DISCOUNT,
       correctionType = CORRECTION_TYPES.PERCENTAGE,
       correctionValue = "0.00",
-      dateFrom,
-      dateTo,
       partnerId = getPartnerIdSafe(),
       privateKey = getPrivateKeySafe(args.useSandbox ?? true),
       useSandbox = true
@@ -104,8 +96,7 @@ export const createScheduleTool = {
         priceCorrection,
         correctionType,
         correctionValue,
-        dateFrom,
-        dateTo,
+        ...scheduleTimes(args),
         partnerType: 'merchant',
         partnerId,
         privateKey,
@@ -131,8 +122,7 @@ export const createScheduleTool = {
 - Sale Price: ${schedule.salePrice}
 
 **Active Period:**
-- From: ${schedule.dateFrom}
-- To: ${schedule.dateTo}
+${describeScheduleTimes(schedule)}
 
 **API Response:**
 \`\`\`json
@@ -161,7 +151,7 @@ ${JSON.stringify(schedule, null, 2)}
 
 **Troubleshooting:**
 1. Verify the product ID exists and belongs to your account
-2. Check date format (YYYY-MM-DD) and ensure dateTo > dateFrom
+2. Check that dateTo is after dateFrom, and that only the fields of the chosen frequency are given
 3. Verify correction value is a positive number
 4. Ensure JWT token is valid and not expired`
         }]
@@ -238,7 +228,7 @@ export const getSchedulesTool = {
           `**Schedule ${schedule.id}:**
 - Description: ${schedule.description || 'No description'}
 - Type: ${schedule.priceCorrection} ${schedule.correctionValue}${schedule.correctionType === 'PERCENTAGE' ? '%' : ''}
-- Period: ${schedule.dateFrom} to ${schedule.dateTo}
+${describeScheduleTimes(schedule)}
 - Sale Price: ${schedule.salePrice}`
         ).join('\n\n');
       } else {
@@ -366,8 +356,7 @@ export const getScheduleTool = {
 - Sale Price: ${schedule.salePrice}
 
 **Active Period:**
-- From: ${schedule.dateFrom}
-- To: ${schedule.dateTo}
+${describeScheduleTimes(schedule)}
 
 **API Response:**
 \`\`\`json
@@ -401,7 +390,7 @@ ${JSON.stringify(schedule, null, 2)}
 export const updateScheduleTool = {
   name: "payware_products_update_schedule",
   annotations: CHANGES,
-  description: "Update an existing price schedule. Only provide the fields you want to change: payware keeps every stored value the request leaves out. With neither dateFrom nor dateTo the schedule's period stays as stored; with one of them the other is worked out as on create (dateFrom alone: the period runs one month from it; dateTo alone: it starts one month before dateTo, or today if that is later), and a start before today is refused (ERR_INVALID_ACTIVE_FROM_DATE). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: `Update an existing price schedule. ${SCHEDULE_UPDATE_RULES} ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).`,
 
   inputSchema: {
     type: "object",
@@ -434,16 +423,7 @@ export const updateScheduleTool = {
         type: "string",
         description: "Correction value (positive number with max 2 decimals)"
       },
-      dateFrom: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule start date (YYYY-MM-DD format)"
-      },
-      dateTo: {
-        type: "string",
-        pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Schedule end date (YYYY-MM-DD format)"
-      },
+      ...SCHEDULE_TIME_PROPS,
       partnerId: {
         type: "string",
         description: "Merchant partner ID (uses PAYWARE_PARTNER_ID env var as default)",
@@ -470,8 +450,6 @@ export const updateScheduleTool = {
       priceCorrection,
       correctionType,
       correctionValue,
-      dateFrom,
-      dateTo,
       partnerId = getPartnerIdSafe(),
       privateKey = getPrivateKeySafe(args.useSandbox ?? true),
       useSandbox = true
@@ -493,8 +471,7 @@ export const updateScheduleTool = {
         priceCorrection,
         correctionType,
         correctionValue,
-        dateFrom,
-        dateTo,
+        ...scheduleTimes(args),
         partnerType: 'merchant',
         partnerId,
         privateKey,
@@ -518,8 +495,7 @@ export const updateScheduleTool = {
 - Sale Price: ${schedule.salePrice}
 
 **Active Period:**
-- From: ${schedule.dateFrom}
-- To: ${schedule.dateTo}
+${describeScheduleTimes(schedule)}
 
 **API Response:**
 \`\`\`json

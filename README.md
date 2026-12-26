@@ -13,6 +13,13 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.11.0
+
+- **Price schedules by time of day and recurrence** - a schedule runs once, daily, weekly or monthly, in up to 24 time windows a day and with excluded dates, all in the product's time zone: a happy hour on weekdays, a deal of the hour, the first Monday of the month. The schedule tools take `frequency`, `repeatEvery`, `daysOfWeek`, `monthDays`, `monthWeek`, `monthWeekday`, `windows` and `excludedDates`, and show whether a schedule applies now or when it applies next (merchant and ISV; Premium)
+- **Changing one date of a schedule leaves the other as it is** - and a schedule may last up to one year; with no end given it lasts one month
+- **When a price may next change** - for payment institutions, the offer read and `payware_fi_quote` explain `priceValidUntil`: read the offer again at that moment, because the earlier amount is then refused with `ERR_AMOUNT_NOT_TOTAL`
+- **A currency the merchant does not accept** - the institution process tool explains `ERR_CURRENCY_NOT_ACCEPTED` (409): nothing was created or changed
+
 ## What's New in 2.10.0
 
 - **Media plans and campaign results** - load what an agency booked for a campaign (TV and radio airings, posters, digital), check it before it is applied, keep its versions, and compare what the campaign cost with the payments it brought, by channel, airing, day or product (merchant and ISV; Premium)

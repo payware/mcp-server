@@ -63,6 +63,7 @@ export const quoteTool = {
 - \`items\`: ITEM lines (\`productId\`, \`name\`, \`quantity\`, \`unitPrice\`, \`amount\`) and, when the product is shippable and the country is served, a SHIPPING line named "Delivery" with its \`country\` (the amount may be 0.00). Translate lines by \`type\`, never by \`name\`.
 - \`total\`: the sum of the lines: **the amount to send when processing** with the same \`quantity\`, plus the payer's tip if you send one (\`tip\`, where \`tipsAllowed\` is true; the quote carries \`tipsAllowed\` and \`deliveryDetails\` as the offer read does). A different amount is 409 \`ERR_AMOUNT_NOT_TOTAL\`.
 - \`countryServed: false\`: the shop or the product does not deliver there; processing for that country is 409 \`ERR_DELIVERY_COUNTRY_NOT_SERVED\`. \`delivery.countries\` lists every country served with its delivery amount for these lines (absent when the shop has no table: any country, no delivery charge).
+- \`priceValidUntil\` (not for a \`pa\`): when the product's price may next change by schedule, Unix time in milliseconds. Quote again at that moment. Absent when no change is planned.
 - A product priced 0.00 (the payer sets the amount) has no \`items\` or \`total\`: the quote carries only \`delivery\`, whose \`countries\` are the countries served **without amounts**, and \`countryServed\` for the country you gave.
 
 Next: process with \`payware_operations_process_transaction\`, sending the same \`quantity\`, \`deliveryAddress.country\` and \`amount\` = \`total\` (+ \`tip\`).`,
