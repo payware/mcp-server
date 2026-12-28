@@ -12,7 +12,7 @@ export const updateProductTool = {
   annotations: CHANGES,
   description: `Update an existing product on behalf of a merchant (ISV operation). Only provide the fields you want to change: payware keeps every stored value the request leaves out. With neither activeFrom nor activeTo the active period stays as stored; with one of them the other is worked out as on create (activeFrom alone: the period runs one year from it; activeTo alone: it starts one year before activeTo, or today if that is later), and a start before today is refused (ERR_INVALID_ACTIVE_FROM_DATE).
 
-**Changing \`currency\`** of a product with delivery settings is refused, and nothing changes, rather than quietly changing what delivery costs (VG 2026-11-15): 409 \`ERR_PRODUCT_CURRENCY_HAS_SURCHARGES\` while the product has delivery surcharges (they are amounts in its current currency: clear them with \`payware_products_set_delivery\`, keeping the exclusions, change the currency, then enter them again in the new one), checked first; and 409 \`ERR_NO_DELIVERY_IN_CURRENCY\` for a shippable product whose shop's delivery table has no rows in the new currency, which would leave it deliverable nowhere (add them with \`payware_shops_set_delivery\` first).`,
+**Changing \`currency\`** of a product with delivery settings is refused, and nothing changes, rather than quietly changing what delivery costs: 409 \`ERR_PRODUCT_CURRENCY_HAS_SURCHARGES\` while the product has delivery surcharges (they are amounts in its current currency: clear them with \`payware_products_set_delivery\`, keeping the exclusions, change the currency, then enter them again in the new one), checked first; and 409 \`ERR_NO_DELIVERY_IN_CURRENCY\` for a shippable product whose shop's delivery table has no rows in the new currency, which would leave it deliverable nowhere (add them with \`payware_shops_set_delivery\` first). Any product: 409 \`ERR_PRODUCT_CURRENCY_HAS_FIXED_SCHEDULES\` while it has a price schedule that is not over and whose correction is an amount, not a percentage (delete it or make it a percentage first).`,
 
   inputSchema: {
     type: "object",
@@ -100,12 +100,12 @@ export const updateProductTool = {
       activeFrom: {
         type: "string",
         pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Product active state starting date (YYYY-MM-DD format)"
+        description: "Product active state starting date (YYYY-MM-DD format). Choosing it needs the Premium plan: on another plan a new product is active from today."
       },
       activeTo: {
         type: "string",
         pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Product active state ending date (YYYY-MM-DD format)"
+        description: "Product active state ending date (YYYY-MM-DD format). Choosing it needs the Premium plan: on another plan a new product has no end."
       },
       timeZone: {
         type: "string",

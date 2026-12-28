@@ -92,36 +92,6 @@ AUTHORIZATION_ONLY invitation (\`payware_isv_create_invitation\`). To replace a 
     // Try to create a token
     const result = await obtainTokenTool.handler({ clientId, clientSecret, useSandbox });
 
-    // Dead since the server stopped throwing ERR_TOKEN_EXISTS - the exception was deleted as
-    // never-thrown - and kept only so the guidance below has a home if one-token-per-merchant is
-    // ever enforced again. Matching on the substring of a rendered message was always fragile:
-    // it also fires on any text that merely mentions the code.
-    if (result.content?.[0]?.text?.includes('ERR_TOKEN_EXISTS')) {
-      return {
-        content: [{
-          type: 'text',
-          text: `⚠️ **Token Already Exists for This Merchant**
-
-🔍 **A token already exists for this merchant, and it can be retrieved.**
-
-📋 **To find your token:**
-
-**Option 1: List your tokens**
-Call GET /oauth2/tokens - it lists every token issued to your ISV with its value and status.
-
-**Option 2: If you have the token value**
-Use: \`payware_authorization_oauth2_get_token_info\` with your token to check its status
-
-**Option 3: Need a different value?**
-Rotate it with POST /oauth2/tokens/{token}/rotate. Do not ask the merchant to revoke it - revocation
-is final, and requesting again afterwards returns the same REVOKED token.
-
-📋 **For immediate help:**
-Run this tool with action='help' for more detailed guidance.`
-        }]
-      };
-    }
-
     // If successful, extract and highlight the token
     const tokenMatch = result.content?.[0]?.text?.match(/NEW ACCESS TOKEN\*\*: ([A-Za-z0-9]+)/);
     const token = tokenMatch ? tokenMatch[1] : null;

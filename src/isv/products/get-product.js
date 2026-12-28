@@ -112,7 +112,7 @@ ${product.upc ? `- UPC: ${product.upc}` : ''}
 
 **Active Period:**
 - From: ${product.activeFromZoned || product.activeFrom}
-- To: ${product.activeToZoned || product.activeTo}
+- To: ${product.activeToZoned || product.activeTo || 'no end'}
 - Timezone: ${product.timeZone}
 
 **Resources:**

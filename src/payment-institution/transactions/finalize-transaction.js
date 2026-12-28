@@ -237,7 +237,7 @@ ${transferType === 'DEFERRED' ? '5' : '4'}. If the Merchant Leg is rejected, sen
     default:
       return `1. ⚠️ Payment not completed due to: ${statusMessage || status}
 2. Transaction marked as ${status} in payware system
-3. All parties notified via callbacks`;
+3. payware calls the callback URL of the payee's side where it has one; your own institution gets no callback for a status it reported`;
   }
 }
 
@@ -251,7 +251,7 @@ export const finalizeTransactionTool = {
 
 **Order of operations (mandatory):**
 1. Process the transaction (\`payware_operations_process_transaction\`), run your checks, take the payer's single approval (SCA) of both transfers and reserve the amount.
-2. Immediately before money moves, send **EXECUTING** with \`amount\` (exactly the amount you processed, tip included: any other is 400 ERR_SPECIFYING_AMOUNT_NOT_ALLOWED), \`fee\`, \`currency\` and \`transferType\`. payware checks everything (processed, sent by the payer's institution, currency, amount, the fee echo, fee configuration and exchange rate, the time to live) and, if it accepts, locks the transaction: it leaves the expiry clock, and payware will not refuse it afterwards for reasons of its own. **A refusal means nothing moves**: release the reservation.
+2. Immediately before money moves, send **EXECUTING** with \`amount\` (exactly the amount you processed, tip included: any other is 400 ERR_SPECIFYING_AMOUNT_NOT_ALLOWED), \`fee\`, \`currency\` and \`transferType\`. payware checks everything (processed, sent by the payer's institution, currency, amount, the fee echo, fee configuration and exchange rate, the time to live) and, if it accepts, locks the transaction: it leaves the expiry clock, and payware will not refuse it afterwards for reasons of its own. **A refusal means nothing moves**: release the reservation. **No answer means nothing moves either** (a timeout, a broken connection, a 5xx without a refusal code): do not pay, and do not send EXECUTING again in order to pay. Once payware can be reached, send DECLINED with a statusMessage (CANCELLED for a code your institution created); 404 ERR_TRANSACTION_EXPIRED means it is already closed as unpaid, and 409 ERR_ALREADY_PROCESSED means the lock had been accepted: send FAILED with a statusMessage. A 429 was refused before it was read: wait for Retry-After and send EXECUTING again.
 3. Execute the Merchant Leg to the payee: the payer amount minus \`fee\`, which is the \`amount\` the EXECUTING response returns (already net; \`payerAmount\` there is the gross).
 4. Send **CONFIRMED** only once the Merchant Leg has completed (INSTANT: the receiving bank's confirmation under Article 5a(4)(c) of Regulation (EU) No 260/2012; INTERNAL: credited; DEFERRED: settled to the merchant's account), or **FAILED** if it was rejected. CONFIRMED after EXECUTING may be sent with just the status; an \`amount\`, \`fee\`, \`currency\` or \`transferType\` you repeat must equal the locked value (409 ERR_EXECUTION_MISMATCH).
 5. Fee Leg (\`fee\`, to payware's fee account \`feeAccount\` from the process response): after payware has accepted CONFIRMED, for every transfer type. For DEFERRED, keep the Fee Amount reserved on the payer's account from EXECUTING until then; if the Merchant Leg is rejected, release it and send FAILED.
@@ -263,14 +263,14 @@ Each transfer goes in full, with the transaction ID as remittance information; n
 **A lock is a promise to report.** payware never closes a locked transaction itself, because money may have moved. One left in EXECUTING is flagged to payware support after 60 seconds for INSTANT and INTERNAL, and after two TARGET2 business days for DEFERRED, and payware then asks your institution for its outcome.
 
 **Statuses:**
-- **EXECUTING**: the lock, sent by the payer's institution after processing (requires amount, fee, currency, transferType). An expired transaction is refused with 404 ERR_TRANSACTION_EXPIRED. Repeating the identical EXECUTING returns 200 with no side effects, so it is safe to retry on a timeout; a different one is 409 ERR_EXECUTION_MISMATCH.
-- **CONFIRMED**: the Merchant Leg has completed. Accepted at any time after EXECUTING, with no time-to-live check.
+- **EXECUTING**: the lock, sent by the payer's institution after processing (requires amount, fee, currency, transferType). An expired transaction is refused with 404 ERR_TRANSACTION_EXPIRED. Repeating the identical EXECUTING returns 200 with no side effects; that 200 only says the transaction is locked and is not a reason to pay when the first call got no answer. A different one is 409 ERR_EXECUTION_MISMATCH.
+- **CONFIRMED**: the Merchant Leg has completed. Accepted at any time after EXECUTING, with no time-to-live check. Send it again until payware accepts it.
 - **FAILED**: the Merchant Leg was rejected (requires statusMessage). The Fee Leg is never executed. No fee is earned.
 - **DECLINED**: the payer declined, before the lock (requires statusMessage).
 - **CANCELLED**: only for a transaction your institution initiated, before the lock (requires statusMessage).
 After EXECUTING, DECLINED and CANCELLED are refused with 409 ERR_ALREADY_PROCESSED.
 
-**authorisedAt** (optional, EXECUTING only): when the payer's strong customer authentication for both transfers succeeded, an ISO 8601 date-time with an offset or Z (e.g. 2026-11-22T10:15:30.120Z). payware refuses it with 400 ERR_INVALID_AUTHORISED_AT when it cannot read it, when it is more than 5 seconds after payware receives the call, or when it is before the processing call (nothing is locked: send EXECUTING again with a correct one, or without it). payware uses it to measure the time from the payer's authorisation to CONFIRMED.
+**authorisedAt** (optional, EXECUTING only): when the payer's strong customer authentication for both transfers succeeded, an ISO 8601 date-time with an offset or Z (e.g. 2026-11-22T10:15:30.120Z). payware refuses it with 400 ERR_INVALID_AUTHORISED_AT when it cannot read it, when it is more than 5 seconds after payware receives the call, or when it is more than 5 seconds before the processing call (nothing is locked: send EXECUTING again with a correct one, or without it). payware uses it to measure the time from the payer's authorisation to CONFIRMED.
 
 **transferType:** INSTANT (an instant credit transfer), INTERNAL (the payee's account is with your institution) or DEFERRED (a credit transfer that settles later, which can take days). DEFERRED only for a transaction whose process response carries \`deferredAllowed: true\`; otherwise 400 ERR_DEFERRED_TRANSFER_NOT_ALLOWED.
 
@@ -340,7 +340,7 @@ then, once the Merchant Leg has completed:
       },
       authorisedAt: {
         type: "string",
-        description: "With EXECUTING only, and optional: when the payer's strong customer authentication for both transfers succeeded, an ISO 8601 date-time with seconds and an offset or Z, e.g. 2026-11-22T10:15:30.120Z. payware refuses it with 400 ERR_INVALID_AUTHORISED_AT when it cannot read it, when it is more than 5 seconds after payware receives the call, or when it is before the processing call; nothing is locked then. payware uses it to measure the time from the payer's authorisation to CONFIRMED.",
+        description: "With EXECUTING only, and optional: when the payer's strong customer authentication for both transfers succeeded, an ISO 8601 date-time with seconds and an offset or Z, e.g. 2026-11-22T10:15:30.120Z. payware refuses it with 400 ERR_INVALID_AUTHORISED_AT when it cannot read it, when it is more than 5 seconds after payware receives the call, or when it is more than 5 seconds before the processing call; nothing is locked then. payware uses it to measure the time from the payer's authorisation to CONFIRMED.",
         pattern: AUTHORISED_AT_PATTERN
       },
       partnerId: {
@@ -492,13 +492,13 @@ ${JSON.stringify(result.error.details || result.error, null, 2)}
 1. **ERR_MISSING_TRANSACTION**: Transaction ID not found. **ERR_TRANSACTION_EXPIRED** (also 404): the time to live ran out before EXECUTING arrived, and the transaction is closed as unpaid
 2. **ERR_TRANSACTION_NOT_PROCESSED**: Transaction hasn't been processed yet
 3. **ERR_NOT_EXECUTING** (409): CONFIRMED or FAILED sent while the transaction is still ACTIVE - send EXECUTING first, before any money moves
-4. **ERR_EXECUTION_MISMATCH** (409): a repeated EXECUTING with a different body, or a CONFIRMED whose amount, fee, currency or transferType differs from the lock. **ERR_SPECIFYING_AMOUNT_NOT_ALLOWED** (400): EXECUTING with another amount than the one processed (send exactly the processed amount; it used to accept any amount at least the payee amount)
-5. **ERR_ALREADY_PROCESSED** (409): already final, or DECLINED/CANCELLED after EXECUTING. **ERR_PAYEE_UNAVAILABLE** (409): EXECUTING refused because the merchant being paid can no longer accept payments; nothing is locked and no money may move
+4. **ERR_EXECUTION_MISMATCH** (409): a repeated EXECUTING with a different body, or a CONFIRMED whose amount, fee, currency or transferType differs from the lock. **ERR_SPECIFYING_AMOUNT_NOT_ALLOWED** (400): EXECUTING with another amount than the one processed (send exactly the processed amount)
+5. **ERR_ALREADY_PROCESSED** (409): already final, or DECLINED/CANCELLED after EXECUTING. **ERR_PAYEE_UNAVAILABLE** (409): EXECUTING refused because the merchant being paid, or its account, can no longer accept payments; nothing is locked and no money may move
 6. **ERR_MISSING_TRANSFER_TYPE** / **ERR_INVALID_TRANSFER_TYPE**: EXECUTING needs transferType INSTANT, INTERNAL or DEFERRED
 7. **ERR_DEFERRED_TRANSFER_NOT_ALLOWED**: DEFERRED on a transaction without deferredAllowed: true
-8. **ERR_INVALID_FEE_LEG_OUTCOME**: a feeLegOutcome other than NOT_EXECUTED (no Fee Leg is executed before CONFIRMED, so none can have been returned). **ERR_INVALID_AUTHORISED_AT**: authorisedAt unreadable, more than 5 seconds after payware received the call, or before the processing call; nothing is locked, so send EXECUTING again with a correct authorisedAt or without one
+8. **ERR_INVALID_FEE_LEG_OUTCOME**: a feeLegOutcome other than NOT_EXECUTED (no Fee Leg is executed before CONFIRMED, so none can have been returned). **ERR_INVALID_AUTHORISED_AT**: authorisedAt unreadable, more than 5 seconds after payware received the call, or more than 5 seconds before the processing call; nothing is locked, so send EXECUTING again with a correct authorisedAt or without one
 9. **ERR_FEE_MISMATCH**: the fee was recomputed or re-rounded instead of echoed from the process response
-10. **ERR_FEE_CONFIGURATION_UNAVAILABLE** / **ERR_MISSING_EXCHANGE_RATE** (503): payware could not check the fee; nothing was applied, so retrying EXECUTING later is safe
+10. **ERR_FEE_CONFIGURATION_UNAVAILABLE** (503): payware could not check the fee; nothing is locked and no money may move, and EXECUTING may be sent again later
 11. **ERR_INVALID_STATUS**, **ERR_MISSING_STATUS_MESSAGE**, **ERR_SPECIFYING_CURRENCY_NOT_ALLOWED**, **ERR_INVALID_AMOUNT**, **ERR_UNAUTHORIZED_OPERATION**
 
 **Troubleshooting:**

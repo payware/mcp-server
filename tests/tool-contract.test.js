@@ -129,6 +129,8 @@ describe('tool contract', () => {
       payment_institution: ['role', 'payerPseudonym', 'payerReference']
     },
     payware_operations_process_transaction: {
+      // The terminal that scanned a payer's code, with its producer: merchant-only, as on create.
+      merchant: ['producerPartnerId', 'terminalId', 'terminalManufacturer'],
       // Same split as create: a merchant processes into one of its outlets, a financial institution
       // has none.
       merchant_only: ['shop'],

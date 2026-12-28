@@ -6,6 +6,7 @@ import { QR_OPTION_PROPERTIES, BARCODE_OPTION_PROPERTIES, buildQrOptions, buildB
 import { CREATES } from '../../shared/tool-annotations.js';
 import { ITEMS_PROPERTY, ITEMS_DESCRIPTION, buildItems, MERCHANT_TIP_PROPERTY, MERCHANT_TIP_DESCRIPTION, checkMerchantTip } from '../../shared/transaction-items.js';
 import { checkDeferredAllowed, deferredAllowedOption, DEFERRED_ALLOWED_DESCRIPTION } from '../../shared/deferred-transfer.js';
+import { checkTerminalFields } from '../../shared/terminal-fields.js';
 import { checkTimeToLive, TIME_TO_LIVE_DESCRIPTION, TIME_TO_LIVE_PARAGRAPH } from '../../shared/transaction-options.js';
 
 /**
@@ -72,18 +73,7 @@ export async function createTransaction({
     throw new Error('Partner ID and private key are required for proper JWT creation');
   }
 
-  // Refuse an empty producerPartnerId here rather than letting it reach the server.
-  // The server rejects an unrecognised producer id outright - a misconfigured terminal fails on its
-  // first sale, deliberately, so that an installer sees it - and an empty string is unrecognised.
-  // Sending one turns "no producer arrangement" into a failed transaction, when the correct way to
-  // say that is to omit the field entirely.
-  if (producerPartnerId !== undefined && String(producerPartnerId).trim() === '') {
-    throw new Error(
-      'producerPartnerId must not be empty. Omit the field entirely when there is no POS terminal ' +
-      'producer arrangement - an unrecognised value (including an empty string) is rejected by the ' +
-      'server and fails the transaction.'
-    );
-  }
+  checkTerminalFields({ producerPartnerId, terminalId, terminalManufacturer });
 
   // A terminal sale stays instant or internal: the server answers 400 ERR_DEFERRED_TRANSFER_NOT_ALLOWED
   // to an opt-in that carries producer or terminal fields. Said here, naming the fields, rather than
@@ -92,17 +82,6 @@ export async function createTransaction({
 
   // 60 to 30 days: the widest range any merchant may have. payware refuses more than this merchant's own ceiling.
   checkTimeToLive(timeToLive);
-
-  for (const [field, value] of [['terminalId', terminalId], ['terminalManufacturer', terminalManufacturer]]) {
-    if (value === undefined || value === null) continue;
-    if (String(value).length > 64) {
-      throw new Error(`${field} cannot exceed 64 characters`);
-    }
-    // The server rejects control characters in both fields; catching it here names the field.
-    if (/[\u0000-\u001F\u007F]/.test(String(value))) {
-      throw new Error(`${field} must not contain control characters`);
-    }
-  }
 
   const tipText = checkMerchantTip(tip, amount);
   const lines = buildItems(items, amount);
@@ -322,7 +301,7 @@ ISV's software is running on that producer's hardware.`,
       currency: {
         type: "string",
         pattern: "^[A-Z]{3}$",
-        description: "Transaction currency (ISO 3-character code)"
+        description: "Transaction currency (ISO 3-character code). A currency the merchant has an account in; any other is refused with 409 ERR_CURRENCY_NOT_ACCEPTED and nothing is created."
       },
       reasonL1: {
         type: "string",

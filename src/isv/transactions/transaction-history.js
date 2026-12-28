@@ -97,12 +97,13 @@ a line: \`tip\` (absent without one) is the merchant's own, sent when the paymen
 payer's, added in their bank where the merchant's shop allows tips; \`tipEnteredBy\` (\`MERCHANT\` or \`PAYER\`) says which. The payer paid \`total\` + \`tip\`.
 
 💶 **Amounts on a CONFIRMED payment.** \`amount\` is what the merchant receives: the payer's amount
-minus payware's fee (the Fee Leg, VAT included), so it is lower than the amount the payment was created
-for. \`payerAmount\` is what the payer paid. \`payeeAmount\` is the amount requested when the payment
-was created, before the fee, not what the merchant receives. This read does not return the fee itself;
-where \`payerCurrencyCode\` equals \`currency\`, the fee is \`payerAmount\` minus \`amount\`. On any
-other status nothing was deducted and \`amount\` is the amount requested. Explain a difference between
-these fields as payware's fee, never as a discrepancy.
+minus payware's fee (the Fee Leg, VAT included). \`payerAmount\` is what the payer paid, tip included.
+\`payeeAmount\` is the amount asked, before the fee and without the payer's tip, not what the merchant
+receives. This read does not return the fee itself; where \`payerCurrencyCode\` equals \`currency\`, the
+fee is \`payerAmount\` minus \`amount\`. Example: 55.89 asked, a tip of 2.00 from the payer, 57.89 paid,
+57.60 received. On any other status nothing was deducted and \`amount\` is the amount as processed, tip
+included (or as asked, when nobody processed it). Explain a difference between these fields as the tip and
+payware's fee, never as a discrepancy.
 
 ⚠️ **The MERCHANT's plan governs, and this endpoint is now gated.** It was ungated until 2026-08-21
 and now requires Standard or Premium, so acting for a **Basic** merchant answers **403**.`,

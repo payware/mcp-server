@@ -250,7 +250,7 @@ ${TIME_TO_LIVE_PARAGRAPH}
       currency: {
         type: 'string',
         default: 'EUR',
-        description: 'Currency code (ISO 4217, e.g., EUR, USD, GBP)'
+        description: 'Currency code (ISO 4217, e.g., EUR, USD, GBP). A currency the merchant has an account in; any other is refused with 409 ERR_CURRENCY_NOT_ACCEPTED and nothing is created.'
       },
       reasonL1: {
         type: 'string',

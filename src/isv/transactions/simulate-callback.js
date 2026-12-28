@@ -19,7 +19,7 @@ import { LOCAL } from '../../shared/tool-annotations.js';
 export const simulateCallbackTool = {
   name: 'payware_operations_simulate_callback',
   annotations: LOCAL,
-  description: `Simulate the callback payload payware sends to a merchant's callbackUrl, for building and testing a webhook handler as an ISV.
+  description: `Simulate the callback payload payware sends to a merchant's callbackUrl, for building and testing a callback handler as an ISV.
 
 **Local only - this makes no API call.** payware has no endpoint that triggers a callback on demand,
 so nothing here reaches the network. What you get back is the exact payload shape a real
@@ -44,8 +44,8 @@ Four properties of the real payload that are easy to get wrong:
 **3. \`EXPIRED\` is a non-payment, not a failure.** The payer never paid within \`timeToLive\`. Release
 the order or the stock; do not treat it as an error to retry.
 
-**4. Deduplicate on \`(transactionId, callbackType)\`.** payware retries up to 15 times, backing off
-from about a second to at most 5 minutes between attempts, until the endpoint answers any 2xx. That
+**4. Deduplicate on \`(transactionId, callbackType)\`.** payware makes up to 15 attempts, with
+pauses that double from 2 seconds to at most 5 minutes, until the endpoint answers any 2xx. That
 pair is stable across retries and is the key payware guarantees.
 
 A POI sale's callback also carries \`poiId\`, the POI that created the transaction.
@@ -202,7 +202,7 @@ ${delivery.note}
 ` : '**No callbackUrl given** - payload only.'}
 
 **Building the handler:**
-1. Answer any **2xx** or payware retries - up to 15 times, backing off from about a second to 5 minutes.
+1. Answer any **2xx** or payware retries - up to 15 attempts, with pauses that double from 2 seconds to at most 5 minutes.
 2. Deduplicate on \`(transactionId, callbackType)\`; retries repeat the same pair.
 3. Read properties defensively: absent means absent, never zero.
 4. Treat \`EXPIRED\` as a non-payment, not an error to retry.

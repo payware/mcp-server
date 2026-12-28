@@ -167,7 +167,7 @@ ${describeScheduleTimes(schedule)}
 export const getSchedulesTool = {
   name: "payware_products_get_schedules",
   annotations: READS,
-  description: "Get all price schedules for a merchant's product (ISV operation). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Get all price schedules for a merchant's product (ISV operation). Works on every plan. Below Premium (PRM) no schedule applies: they are read with running false and can be deleted.",
 
   inputSchema: {
     type: "object",
@@ -254,7 +254,7 @@ ${schedulesList}`
 export const getScheduleTool = {
   name: "payware_products_get_schedule",
   annotations: READS,
-  description: "Get detailed information about a specific price schedule (ISV operation). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Get detailed information about a specific price schedule (ISV operation). Works on every plan. Below Premium (PRM) no schedule applies: they are read with running false and can be deleted.",
 
   inputSchema: {
     type: "object",
@@ -442,7 +442,7 @@ ${describeScheduleTimes(schedule)}`
 export const deleteScheduleTool = {
   name: "payware_products_delete_schedule",
   annotations: CHANGES,
-  description: "Delete a price schedule (ISV operation). This action cannot be undone. Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Delete a price schedule (ISV operation). This action cannot be undone. Works on every plan.",
 
   inputSchema: {
     type: "object",

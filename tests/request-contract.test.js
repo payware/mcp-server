@@ -164,6 +164,37 @@ describe('create transaction: producer attribution', () => {
   });
 });
 
+describe('process transaction: producer attribution', () => {
+  const base = () => ({ ...MERCHANT_AUTH, transactionId: 'pw12345678', amount: '10.00', currency: 'EUR', reasonL1: 'Test' });
+
+  test('sends the terminal and its producer when supplied, and nothing when not', async () => {
+    const { processTransaction } = await import('../src/merchant/transactions/process-transaction.js');
+    server.respondWith(200, {});
+    await asMerchant(() => processTransaction({
+      ...base(), producerPartnerId: 'ABC12345', terminalId: 'term-1', terminalManufacturer: 'Datecs'
+    }));
+
+    const { json } = server.lastRequest;
+    assert.equal(json.producerPartnerId, 'ABC12345');
+    assert.equal(json.terminalId, 'term-1');
+    assert.equal(json.terminalManufacturer, 'Datecs');
+    assert.equal(server.lastRequest.contentHashMatches, true);
+
+    server.respondWith(200, {});
+    await asMerchant(() => processTransaction(base()));
+    for (const field of ['producerPartnerId', 'terminalId', 'terminalManufacturer']) {
+      assert.ok(!(field in server.lastRequest.json), `${field} must be absent, not empty`);
+    }
+  });
+
+  test('refuses an empty producer and an over-long terminal before sending', async () => {
+    const { processTransaction } = await import('../src/merchant/transactions/process-transaction.js');
+    await assert.rejects(() => asMerchant(() => processTransaction({ ...base(), producerPartnerId: ' ' })), /must not be empty/);
+    await assert.rejects(() => asMerchant(() => processTransaction({ ...base(), terminalId: 'x'.repeat(65) })), /cannot exceed 64/);
+    assert.equal(server.requests.length, 0, 'nothing should have been sent');
+  });
+});
+
 describe('create transaction: deferred Merchant Leg', () => {
   // The merchant's per-transaction opt-in to a transfer that settles later (server
   // docs/execution-lock.md). It lives in trOptions and is sent only when true.
@@ -869,6 +900,29 @@ describe('error responses reach the caller intact', () => {
 
     assert.equal(result.error.errorCode, 'ERR_ALREADY_PROCESSED');
     assert.equal(result.error.retryable, false);
+  });
+});
+
+describe('validate_jwt', () => {
+  const token = header => {
+    const part = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+    return `${part(header)}.${part({ iss: 'TESTMRCH', aud: 'https://payware.eu', iat: Math.floor(Date.now() / 1000) })}.c2ln`;
+  };
+  const report = async header => {
+    const { validateJWTTokenTool } = await import('../src/core/auth/jwt-token.js');
+    return (await validateJWTTokenTool.handler({ jwtToken: token(header) })).content[0].text;
+  };
+
+  test('accepts the algorithms the API accepts, with a key ID for ML-DSA', async () => {
+    assert.match(await report({ alg: 'RS256', typ: 'JWT' }), /✅ \*\*VALID JWT TOKEN/);
+    for (const alg of ['ML-DSA-65', 'ML-DSA-87']) {
+      assert.match(await report({ alg, typ: 'JWT', kid: 'pw-3f9a1c0b7e42' }), /✅ \*\*VALID JWT TOKEN/);
+    }
+  });
+
+  test('refuses an ML-DSA token without a key ID, and any other algorithm', async () => {
+    assert.match(await report({ alg: 'ML-DSA-65', typ: 'JWT' }), /INVALID JWT TOKEN[\s\S]*Missing key ID/);
+    assert.match(await report({ alg: 'HS256', typ: 'JWT' }), /INVALID JWT TOKEN[\s\S]*Algorithm should be one of/);
   });
 });
 

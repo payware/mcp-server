@@ -13,6 +13,15 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.12.0
+
+- **POS terminals on a merchant's processing** - `payware_operations_process_transaction` takes `producerPartnerId`, `terminalId` and `terminalManufacturer` when a terminal scans the payer's code, with the same rules as creating a transaction (merchant and ISV)
+- **Amounts up to the platform's limit** - the processing tools take amounts of up to 15 digits; they stopped at 9999.99
+- **Dates a product is on sale are part of Premium** - on another plan a new product is active from today and has no end; the product tools say so and show "no end"
+- **Price schedules can be read and deleted on every plan** - below Premium no schedule applies, and the tools say so instead of announcing a refusal
+- **A currency without an account** - creating or processing a payment in a currency the merchant has no account in is refused with 409 `ERR_CURRENCY_NOT_ACCEPTED`; the tools explain it
+- **What a payer paid** - the status and history tools explain `payerAmount` with the tip and `amount` after payware's fee
+
 ## What's New in 2.11.0
 
 - **Price schedules by time of day and recurrence** - a schedule runs once, daily, weekly or monthly, in up to 24 time windows a day and with excluded dates, all in the product's time zone: a happy hour on weekdays, a deal of the hour, the first Monday of the month. The schedule tools take `frequency`, `repeatEvery`, `daysOfWeek`, `monthDays`, `monthWeek`, `monthWeekday`, `windows` and `excludedDates`, and show whether a schedule applies now or when it applies next (merchant and ISV; Premium)
@@ -583,10 +592,9 @@ RSA keys are generated with Node's own `crypto`, and multipart uploads use Node'
 - Implement rate limiting and monitoring
 
 ### JSON Serialization & SHA-256 Consistency
-⚠️ **CRITICAL**: payware API requires deterministic JSON serialization for SHA-256 calculation
+⚠️ **CRITICAL**: `contentSha256` is the hash of exactly the bytes you send
 
-- **Property Order**: JSON objects must have consistent property ordering
-- **Minimized Format**: No whitespace or formatting in request bodies
+- **Any order, any formatting**: payware hashes the body as it arrives and compares; property order and whitespace are yours to choose. This server sends sorted, minimized JSON so that the hash and the body are always the same string
 - **SHA-256 Calculation**: Must be calculated from the exact same JSON string sent to API
 - **Implementation**: This server uses deterministic JSON serialization to ensure consistency
 

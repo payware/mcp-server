@@ -5,6 +5,7 @@ import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, p
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { COMMITS } from '../../shared/tool-annotations.js';
 import { pathSegment } from '../../shared/path-segment.js';
+import { checkTerminalFields } from '../../shared/terminal-fields.js';
 
 /**
  * Process a transaction via payware API (for merchants accepting payments)
@@ -23,6 +24,9 @@ export async function processTransaction({
   callbackUrl,
   passbackParams,
   timeToLive = 120,
+  producerPartnerId,
+  terminalId,
+  terminalManufacturer,
   partnerId,
   privateKey,
   idempotencyKey,
@@ -52,6 +56,8 @@ export async function processTransaction({
     throw new Error('Partner ID and private key are required for proper JWT creation');
   }
   
+  checkTerminalFields({ producerPartnerId, terminalId, terminalManufacturer });
+
   // Build request body according to documentation
   const requestBody = {
     ...(account && { account }),
@@ -59,6 +65,9 @@ export async function processTransaction({
     ...(shop && { shop }),
     ...(callbackUrl && { callbackUrl }),
     ...(passbackParams && { passbackParams }),
+    ...(producerPartnerId && { producerPartnerId }),
+    ...(terminalId && { terminalId }),
+    ...(terminalManufacturer && { terminalManufacturer }),
     trData: {
       amount: amount.toString(),
       currency,
@@ -135,7 +144,9 @@ export const processTransactionTool = {
     "timeToLive": 300     // Overwrites original transaction TTL
   }
 }
-\`\`\``,
+\`\`\`
+
+**A POS terminal scanned the code:** \`producerPartnerId\`, \`terminalId\` and \`terminalManufacturer\` (root level, all optional) name the terminal and its producer, which then earns its share of payware's own fee. They follow the same rules as on \`payware_operations_create_transaction\`: an unrecognised \`producerPartnerId\` is refused with 400 \`ERR_INVALID_PRODUCER_ID\`, the merchant is charged the same, and none of the three is returned.`,
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -152,14 +163,14 @@ export const processTransactionTool = {
       },
       amount: {
         type: ["number", "string"], 
-        description: "Amount as currency value to process (e.g., 25.50 for €25.50). Must be positive",
+        description: "Amount as currency value to process (e.g., 25.50 for €25.50). Must be positive. At most 15 significant and 15 integer digits (400 ERR_INVALID_AMOUNT_LENGTH)",
         minimum: 0.01,
-        maximum: 9999.99
+        maximum: 9999999999999.99
       },
       currency: {
         type: "string",
         pattern: "^[A-Z]{3}$",
-        description: "Transaction currency (ISO 3-character code)",
+        description: "ISO 4217 currency code. When the payer's code carries an amount, the code's own currency (else 400 ERR_SPECIFYING_CURRENCY_NOT_ALLOWED); otherwise a currency you have an account in (else 409 ERR_CURRENCY_NOT_ACCEPTED).",
         default: "EUR"
       },
       reasonL1: {
@@ -204,6 +215,20 @@ export const processTransactionTool = {
         maximum: 600,
         default: 120
       },
+      producerPartnerId: {
+        type: "string",
+        description: "Optional. partnerId of the POS terminal producer whose terminal scanned the payer's code. Must be a partner registered with payware and flagged as a producer: any other value is refused (400 ERR_INVALID_PRODUCER_ID). Omit it entirely when there is no producer arrangement. Never changes what the merchant is charged. Not returned in any response or callback."
+      },
+      terminalId: {
+        type: "string",
+        description: "Optional. The producer's own identifier of the terminal that scanned the code. Recorded for provenance. Not returned in any response or callback.",
+        maxLength: 64
+      },
+      terminalManufacturer: {
+        type: "string",
+        description: "Optional. The terminal's manufacturer, as it reports it. Recorded for provenance; never blocks the transaction. Not returned in any response or callback.",
+        maxLength: 64
+      },
       partnerId: {
         type: "string",
         description: "Partner ID from payware dashboard. Can use PAYWARE_PARTNER_ID env var as default.",
@@ -235,6 +260,9 @@ export const processTransactionTool = {
       callbackUrl,
       passbackParams,
       timeToLive = 120,
+      producerPartnerId,
+      terminalId,
+      terminalManufacturer,
       partnerId = getPartnerIdSafe(),
       privateKey = getPrivateKeySafe(args.useSandbox ?? true),
       idempotencyKey,
@@ -273,6 +301,9 @@ export const processTransactionTool = {
       callbackUrl,
       passbackParams,
       timeToLive,
+      producerPartnerId,
+      terminalId,
+      terminalManufacturer,
       partnerId,
       privateKey,
       idempotencyKey,

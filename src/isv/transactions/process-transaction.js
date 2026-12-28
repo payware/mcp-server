@@ -168,7 +168,7 @@ payware returns on the response is the value to echo back at finalize, unchanged
       currency: {
         type: 'string',
         pattern: '^[A-Z]{3}$',
-        description: 'ISO 4217 currency code. Must match the transaction currency - changing it answers ERR_SPECIFYING_CURRENCY_NOT_ALLOWED.'
+        description: 'ISO 4217 currency code. Must match the transaction currency - changing it answers ERR_SPECIFYING_CURRENCY_NOT_ALLOWED. When the payer\'s code carries no amount, it is a currency the merchant has an account in, else 409 ERR_CURRENCY_NOT_ACCEPTED.'
       },
       reasonL1: {
         type: 'string',

@@ -34,7 +34,7 @@ export function generateMockPICallback(transactionId, callbackType = 'TRANSACTIO
     payerFriendlyName = 'Demo Financial Institution',
     reasonL1 = '57',
     reasonL2 = null,
-    timeToLive = 600,
+    timeToLive = 120,
     initiatedBy = 'PEER',
     transactionType = 'DEFAULT',
     paymentMethod = null,
@@ -161,7 +161,7 @@ export async function simulatePICallbackDelivery(callbackUrl, payload) {
 export const simulatePICallbackTool = {
   name: "payware_operations_simulate_callback",
   annotations: LOCAL,
-  description: "Simulate payment institution callback scenarios for testing webhook handling. Payment institutions receive TRANSACTION_PROCESSED when merchant processes their transaction, and TRANSACTION_FINALIZED when transaction is completed: after the payer's institution's CONFIRMED or FAILED that follows its EXECUTING lock, or on DECLINED, CANCELLED or expiry. EXECUTING itself sends no callback, so there is none to simulate; while locked, the transaction is EXECUTING to the payer's institution and ACTIVE to the merchant.",
+  description: "Simulate payment institution callback scenarios for testing callback handling. An institution receives TRANSACTION_PROCESSED when a merchant or the payee's institution processes a code it created as the payer (SRC). TRANSACTION_FINALIZED goes to the payee's institution: for every final status of a request it created (DST) or a payer's code it processed. The payer's institution receives it for EXPIRED and CANCELLED, and for DECLINED by the payee's institution of a code it created; it reports CONFIRMED and FAILED itself and gets no callback for them. For the other cases read the transaction: payware_operations_get_transaction_status while it is pending, then payware_operations_get_transaction_history. EXECUTING itself sends no callback, so there is none to simulate; while locked, the transaction is EXECUTING to the payer's institution and ACTIVE to the merchant.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -203,7 +203,7 @@ export const simulatePICallbackTool = {
       },
       feeFixed: {
         type: "string",
-        description: "Fixed fee component of the applicable fee configuration. Informational, for reconciliation - do not recompute the fee from it. Present on both callback types since 2026-08-21. Pass null to model a transaction with no fee configuration, where it is omitted.",
+        description: "Fixed fee component of the applicable fee configuration, in the transaction currency. Informational, for reconciliation - do not recompute the fee from it. Present on both callback types since 2026-08-21. Pass null to model a transaction with no fee configuration, where it is omitted.",
         default: "0.1000"
       },
       feeRate: {
@@ -259,12 +259,12 @@ export const simulatePICallbackTool = {
       },
       timeToLive: {
         type: "number",
-        description: "Remaining time to live in seconds",
-        default: 600
+        description: "Seconds left to send EXECUTING at the moment the callback is sent (only for TRANSACTION_PROCESSED callbacks)",
+        default: 120
       },
       status: {
         type: "string",
-        enum: ["CONFIRMED", "DECLINED", "FAILED", "CANCELLED"],
+        enum: ["CONFIRMED", "DECLINED", "FAILED", "CANCELLED", "EXPIRED"],
         description: "Final transaction status (only for TRANSACTION_FINALIZED callbacks). EXECUTING is never a callback status: the lock sends no callback",
         default: "CONFIRMED"
       },
@@ -306,7 +306,7 @@ export const simulatePICallbackTool = {
       payerFriendlyName = 'Demo Financial Institution',
       reasonL1 = '57',
       reasonL2,
-      timeToLive = 600,
+      timeToLive = 120,
       status = 'CONFIRMED',
       statusMessage,
       paymentMethod,
@@ -359,7 +359,8 @@ export const simulatePICallbackTool = {
       'CONFIRMED': '✅',
       'DECLINED': '❌',
       'FAILED': '💥',
-      'CANCELLED': '🚫'
+      'CANCELLED': '🚫',
+      'EXPIRED': '⏰'
     };
 
     const callbackEmoji = callbackEmojis[callbackType] || '📨';
@@ -392,14 +393,14 @@ ${deliveryResult.success ? '✅ Callback would be delivered successfully' : '❌
 ` : '**No callback URL provided** - only payload generated'}
 
 **Payment Institution Callback Types:**
-- 🔄 **TRANSACTION_PROCESSED**: Merchant has processed your transaction (ready for finalization)
+- 🔄 **TRANSACTION_PROCESSED**: A merchant or the payee's institution has processed the code you created as the payer (ready for EXECUTING)
 - ✅ **TRANSACTION_FINALIZED**: Transaction completed with final status
 
 **Transaction Flow:**
 1. Payment Institution creates transaction as SRC (payer) or DST (payee)
-2. Transaction can be processed by merchant OR payment institution → **TRANSACTION_PROCESSED** callback to PI
+2. Transaction can be processed by merchant OR payment institution → **TRANSACTION_PROCESSED** callback, only to the institution that created the code as SRC
 3. The payer's institution sends EXECUTING immediately before money moves (the lock) → no callback; the transaction stays ACTIVE to the merchant
-4. It sends CONFIRMED once the Merchant Leg has completed, or FAILED if it was rejected → **TRANSACTION_FINALIZED** callback
+4. It sends CONFIRMED once the Merchant Leg has completed, or FAILED if it was rejected → **TRANSACTION_FINALIZED** callback to the payee's side
 5. Transaction can be cancelled ONLY by its issuer (creator), and only before the lock
 
 **Integration Testing:**

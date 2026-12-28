@@ -124,9 +124,9 @@ both are informational, and recomputing the fee from them and submitting that at
 with ERR_FEE_MISMATCH. Echo \`fee\` back unchanged instead.
 
 💶 **Amounts on a CONFIRMED payment.** \`amount\` is what the payee receives: \`payerAmount\` minus
-\`fee\` (payware's fee, VAT included), so it is lower than the amount the payment was created for.
-\`payeeAmount\` stays the amount requested at creation. Explain the difference as payware's fee, never
-as a discrepancy.`,
+\`fee\` (payware's fee, VAT included). \`payerAmount\` includes the payer's tip, where there is one, and
+\`payeeAmount\` stays the amount asked at creation. Explain the differences as the tip and payware's fee,
+never as a discrepancy.`,
   inputSchema: {
     type: "object",
     properties: {

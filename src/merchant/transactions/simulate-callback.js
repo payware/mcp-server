@@ -353,7 +353,7 @@ export async function simulateCallbackDelivery(callbackUrl, payload) {
 export const simulateCallbackTool = {
   name: "payware_operations_simulate_callback",
   annotations: READS,
-  description: `Simulate callback scenarios for testing webhook handling.
+  description: `Simulate callback scenarios for testing callback handling.
 
 **Your own payment, or an example.** Give only a \`transactionId\` (no \`amount\`, \`fee\` or \`items\`) with your
 keys configured and the tool reads that payment from payware and builds the callback from its real figures: a
@@ -377,8 +377,8 @@ sweep, which sets no finalization moment. Every other status carries one.
 **3. \`EXPIRED\` is a non-payment, not a failure.** The payer never paid within \`timeToLive\`. Release
 the order or the stock, as you would for a cancellation - do not treat it as an error to retry.
 
-**4. Deduplicate on \`(transactionId, callbackType)\`.** payware retries a callback up to 15 times,
-backing off from about a second to at most 5 minutes between attempts, until the endpoint answers any
+**4. Deduplicate on \`(transactionId, callbackType)\`.** payware makes up to 15 attempts at a callback,
+with pauses that double from 2 seconds to at most 5 minutes, until the endpoint answers any
 2xx. That pair is stable across every retry of the same event, and it is the key payware guarantees.
 A handler that does not deduplicate will eventually process one payment twice.
 

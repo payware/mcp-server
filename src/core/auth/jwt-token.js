@@ -138,6 +138,9 @@ export function createRequestSignature(method, path, body, privateKey) {
 const PAYWARE_AUDIENCE = 'https://payware.eu';
 const IAT_MAX_AGE_SECONDS = 300;
 const IAT_MAX_FUTURE_SKEW_SECONDS = 60;
+const API_ALGORITHMS = ['RS256', 'ML-DSA-65', 'ML-DSA-87'];
+const ALGORITHM_ISSUE = `Algorithm should be one of ${API_ALGORITHMS.join(', ')} (ERR_INVALID_ALGORITHM)`;
+const KEY_ID_ISSUE = 'Missing key ID (kid): required when the token is signed with an ML-DSA key';
 
 export const validateJWTTokenTool = {
   name: "payware_authentication_validate_jwt",
@@ -199,7 +202,9 @@ export const validateJWTTokenTool = {
       // Validation results
       const validation = {
         structure: true,
-        algorithm: header.alg === 'RS256',
+        algorithm: API_ALGORITHMS.includes(header.alg),
+        // Without a kid the API takes the partner's single active RS256 key, so an ML-DSA token always needs one.
+        keyId: !String(header.alg).startsWith('ML-DSA') || !!header.kid,
         type: header.typ === 'JWT',
         audience: payload.aud === PAYWARE_AUDIENCE || (onBehalf && hasSubject),
         issuer: !!payload.iss,
@@ -226,7 +231,8 @@ export const validateJWTTokenTool = {
 
       // Check for common issues
       const issues = [];
-      if (!validation.algorithm) issues.push("Algorithm should be 'RS256'");
+      if (!validation.algorithm) issues.push(ALGORITHM_ISSUE);
+      if (!validation.keyId) issues.push(KEY_ID_ISSUE);
       if (!validation.type) issues.push("Type should be 'JWT'");
       if (!payload.aud) {
         issues.push("Missing audience (aud) claim");
@@ -275,7 +281,8 @@ ${JSON.stringify(payload, null, 2)}
 ## Validation Results
 
 ${validation.structure ? '✅' : '❌'} **Structure**: JWT has valid 3-part structure
-${validation.algorithm ? '✅' : '❌'} **Algorithm**: RS256 ${validation.algorithm ? '(correct)' : `(found: ${header.alg})`}
+${validation.algorithm ? '✅' : '❌'} **Algorithm**: ${header.alg || 'Missing'} ${validation.algorithm ? '(accepted)' : `(accepted: ${API_ALGORITHMS.join(', ')})`}
+${header.kid ? '✅' : validation.keyId ? 'ℹ️' : '❌'} **Key ID**: ${header.kid || (validation.keyId ? 'Not present (fine while the partner has one active RS256 key)' : 'Missing - required with an ML-DSA key')}
 ${validation.type ? '✅' : '❌'} **Type**: JWT ${validation.type ? '(correct)' : `(found: ${header.typ})`}
 ${validation.audience ? '✅' : '❌'} **Audience**: ${payload.aud === PAYWARE_AUDIENCE ? `${PAYWARE_AUDIENCE} (direct call)` : onBehalf ? `${payload.aud} (on behalf of this merchant, sub ${hasSubject ? 'present' : 'MISSING'}; not valid on /oauth2 endpoints, which need ${PAYWARE_AUDIENCE})` : 'Missing'}
 ${validation.issuer ? '✅' : '❌'} **Issuer**: ${payload.iss || 'Missing'}
@@ -322,7 +329,8 @@ ${issues.map(issue => `- ${issue}`).join('\n')}
 
 ## Recommendations
 
-${issues.includes("Algorithm should be 'RS256'") ? '- Update JWT algorithm to RS256\n' : ''}
+${issues.includes(ALGORITHM_ISSUE) ? '- Set alg to the algorithm of the key you sign with: RS256, ML-DSA-65 or ML-DSA-87\n' : ''}
+${issues.includes(KEY_ID_ISSUE) ? '- Set kid to the ID shown beside the key in the payware portal\n' : ''}
 ${issues.includes("Type should be 'JWT'") ? '- Set JWT type to "JWT"\n' : ''}
 ${!validation.audience ? `- Set aud to "${PAYWARE_AUDIENCE}" for a direct call, or to the merchant's partner ID together with sub = its OAuth token when acting on its behalf\n` : ''}
 ${!validation.freshness ? '- Create the JWT immediately before each request: the API accepts it for 5 minutes, and check the clock of the machine that signs it\n' : ''}

@@ -166,7 +166,7 @@ ${JSON.stringify(schedule, null, 2)}
 export const getSchedulesTool = {
   name: "payware_products_get_schedules",
   annotations: READS,
-  description: "Get all price schedules for a product. Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Get all price schedules for a product. Works on every plan. Below Premium (PRM) no schedule applies: they are read with running false and can be deleted.",
 
   inputSchema: {
     type: "object",
@@ -278,7 +278,7 @@ ${schedulesList}
 export const getScheduleTool = {
   name: "payware_products_get_schedule",
   annotations: READS,
-  description: "Get detailed information about a specific price schedule. Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Get detailed information about a specific price schedule. Works on every plan. Below Premium (PRM) no schedule applies: they are read with running false and can be deleted.",
 
   inputSchema: {
     type: "object",
@@ -525,7 +525,7 @@ ${JSON.stringify(schedule, null, 2)}
 export const deleteScheduleTool = {
   name: "payware_products_delete_schedule",
   annotations: CHANGES,
-  description: "Delete a price schedule. This action cannot be undone. Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Delete a price schedule. This action cannot be undone. Works on every plan.",
 
   inputSchema: {
     type: "object",

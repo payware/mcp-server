@@ -110,12 +110,12 @@ export const createProductTool = {
       activeFrom: {
         type: "string",
         pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Product active state starting date (YYYY-MM-DD format)"
+        description: "Product active state starting date (YYYY-MM-DD format). Choosing it needs the Premium plan: on another plan a new product is active from today."
       },
       activeTo: {
         type: "string",
         pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-        description: "Product active state ending date (YYYY-MM-DD format)"
+        description: "Product active state ending date (YYYY-MM-DD format). Choosing it needs the Premium plan: on another plan a new product has no end."
       },
       timeZone: {
         type: "string",
@@ -269,7 +269,7 @@ ${product.upc ? `- UPC: ${product.upc}` : ''}
 
 **Active Period:**
 - From: ${product.activeFromZoned || product.activeFrom}
-- To: ${product.activeToZoned || product.activeTo}
+- To: ${product.activeToZoned || product.activeTo || 'no end'}
 - Timezone: ${product.timeZone}
 
 **ISV Integration Details:**
