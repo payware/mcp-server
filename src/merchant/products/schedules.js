@@ -18,7 +18,7 @@ import { CHANGES, CREATES, READS } from '../../shared/tool-annotations.js';
 export const createScheduleTool = {
   name: "payware_products_create_schedule",
   annotations: CREATES,
-  description: `Create a price schedule for a product to manage time-based pricing: once, or daily, weekly or monthly at times of day (a deal of the hour, a happy hour). ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).`,
+  description: `Create a price schedule for a product to manage time-based pricing: once, or daily, weekly or monthly at times of day (a deal of the hour, a happy hour). ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 ERR_UNAUTHORIZED_OPERATION on any other plan (for an ISV, the merchant's plan).`,
 
   inputSchema: {
     type: "object",
@@ -390,7 +390,7 @@ ${JSON.stringify(schedule, null, 2)}
 export const updateScheduleTool = {
   name: "payware_products_update_schedule",
   annotations: CHANGES,
-  description: `Update an existing price schedule. ${SCHEDULE_UPDATE_RULES} ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).`,
+  description: `Update an existing price schedule. ${SCHEDULE_UPDATE_RULES} ${SCHEDULE_TIME_RULES} Premium (PRM) plan only: the server answers 403 ERR_UNAUTHORIZED_OPERATION on any other plan (for an ISV, the merchant's plan).`,
 
   inputSchema: {
     type: "object",

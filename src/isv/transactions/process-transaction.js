@@ -5,6 +5,7 @@ import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe } 
 import { describeApiError } from '../../shared/api-errors.js';
 import { COMMITS } from '../../shared/tool-annotations.js';
 import { pathSegment } from '../../shared/path-segment.js';
+import { decimalString } from '../../shared/amount.js';
 
 /**
  * Process a PEER transaction as an ISV on behalf of a merchant.
@@ -82,7 +83,7 @@ export async function processTransaction({
     ...(callbackUrl && { callbackUrl }),
     ...(passbackParams && { passbackParams }),
     trData: {
-      amount: amount.toString(),
+      amount: decimalString(amount),
       currency,
       reasonL1,
       ...(reasonL2 && { reasonL2 })
@@ -142,7 +143,7 @@ any status other than CANCELLED from a merchant or its ISV. To cancel, use
 \`payware_operations_cancel_transaction\`.
 
 ⚠️ **The MERCHANT's plan governs, not the ISV's.** An on-behalf call inherits the acting merchant's
-plan, so this answers **403** when that merchant is on **Basic**. Naming a shop outside the scope the
+plan, so this answers **403** \`ERR_UNAUTHORIZED_OPERATION\` when that merchant is on **Basic**. Naming a shop outside the scope the
 merchant assigned you answers **403 \`ERR_SHOP_NOT_IN_SCOPE\`**.
 
 💰 **\`amount\` is a decimal string at the currency's own scale** - not always two decimals. The fee

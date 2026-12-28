@@ -157,7 +157,7 @@ export async function createPOIBatch({
 const SHARED_POI_NOTES = `
 **A POI belongs to a shop, and a shop belongs to a merchant.** \`shopCode\` is required - use
 \`payware_shops_list\` to find one rather than guessing. Banks do not own POIs; a financial-institution
-principal gets 403 on every POI endpoint, not an empty result.
+principal gets 403 \`ERR_UNAUTHORIZED_OPERATION\` on every POI endpoint, not an empty result.
 
 **\`ttlSeconds\` is the price-session TTL, not the POI's lifetime.** It bounds how long a price set on
 this POI stays claimable before the POI returns to IDLE. Range ${POI_TTL_MIN_SECONDS}-${POI_TTL_MAX_SECONDS} seconds; the server

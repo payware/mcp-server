@@ -28,7 +28,7 @@ Enhanced configuration with environment variables:
     "payware": {
       "command": "node",
       "args": ["src/index.js"],
-      "cwd": "/mnt/d/git/payware/mcp",
+      "cwd": "/path/to/mcp",
       "env": {
         "NODE_ENV": "production"
       }
@@ -80,7 +80,8 @@ PAYWARE_SOUNDBITE_PRODUCTION_URL=https://soundbite.payware.eu/api
 
 # Partner Configuration (set these for testing)
 PAYWARE_PARTNER_ID=your_partner_id
-PAYWARE_PRIVATE_KEY_FILE=keys/private-key.pem
+PAYWARE_SANDBOX_PRIVATE_KEY_PATH=keys/sandbox-private-key.pem
+PAYWARE_PRODUCTION_PRIVATE_KEY_PATH=keys/production-private-key.pem
 
 # Payment institutions using merchant introductions (optional): the separate introductions key
 # registered under Business Settings > Merchant invitations, and its kid. It signs confirmations and
@@ -90,7 +91,6 @@ PAYWARE_SANDBOX_INTRODUCTIONS_KEY_ID=
 
 # Server Configuration
 NODE_ENV=development
-PORT=3000
 ```
 
 ### Choosing toolsets
@@ -189,12 +189,10 @@ payware_generate_documentation({
 
 ## Supported Features
 
-- **18+ Operations**: Complete API coverage
-- **6 Languages**: python, nodejs, php, java, csharp, curl
-- **3 Partner Types**: merchant, isv, payment_institution
-- **JWT Authentication**: RS256 with content MD5
-- **Error Handling**: Comprehensive try/catch patterns
-- **Production Ready**: Immediately usable code
+- **Code examples**: every operation `payware_generate_documentation` lists, in python, nodejs, php, java, csharp and curl
+- **4 Partner Types**: merchant, isv, payment_institution and payer
+- **JWT Authentication**: RS256, with `contentSha256` (SHA-256 of the exact body sent) in the JWT header for POST, PUT and PATCH
+- **Error Handling**: the examples report a failed status and a network error
 
 ## Troubleshooting
 
@@ -210,7 +208,6 @@ payware_generate_documentation({
 
 3. **"Server not responding"**
    - Verify the server starts without errors
-   - Check that port 3000 (or configured port) is available
    - Review server logs for error messages
 
 ### Verification Steps
@@ -252,6 +249,4 @@ For issues with MCP server configuration or integration:
 
 ---
 
-**Version**: 1.0.0
-**Last Updated**: 2024-01-20
-**Compatible with**: Claude Code, MCP Protocol v1.0
+**Compatible with**: Claude Code and other MCP clients

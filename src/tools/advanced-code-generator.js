@@ -318,7 +318,7 @@ const OPERATIONS = {
     description: 'Export a finished report',
     method: 'POST',
     path: '/data-retrieval/request/{requestId}/export/{outputFormat}',
-    // ReportOutputFormat: pdf, xls, xlsx, rtf, csv, html, xml, docx, odt, ods.
+    // ReportOutputFormat: pdf, xls, xlsx, rtf, csv, html, docx, odt, ods.
     params: { ...REPORT_REQUEST, outputFormat: 'pdf' },
     base: 'production',
     partnerTypes: ALL

@@ -5,6 +5,7 @@ import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, p
 import { apiErrorResult } from '../../shared/api-errors.js';
 import { COMMITS } from '../../shared/tool-annotations.js';
 import { pathSegment } from '../../shared/path-segment.js';
+import { AMOUNT_TYPE, decimalString } from '../../shared/amount.js';
 
 export const FINALIZE_STATUSES = ['EXECUTING', 'CONFIRMED', 'CANCELLED', 'DECLINED', 'FAILED'];
 export const TRANSFER_TYPES = ['INSTANT', 'INTERNAL', 'DEFERRED'];
@@ -131,8 +132,8 @@ export function finalizeRequestBody({ status, statusMessage, amount, fee, curren
   return {
     status,
     ...(statusMessage && { statusMessage }),
-    ...(carriesExecution && !isBlank(amount) && { amount: amount.toString() }),
-    ...(carriesExecution && !isBlank(fee) && { fee: fee.toString() }),
+    ...(carriesExecution && !isBlank(amount) && { amount: decimalString(amount) }),
+    ...(carriesExecution && !isBlank(fee) && { fee: decimalString(fee) }),
     ...(carriesExecution && currency && { currency }),
     ...(carriesExecution && transferType && { transferType }),
     ...(status === 'FAILED' && feeLegOutcome && { feeLegOutcome }),
@@ -312,16 +313,14 @@ then, once the Merchant Leg has completed:
         maxLength: 100
       },
       amount: {
-        type: ["number", "string"],
+        type: AMOUNT_TYPE,
         description: "The payer amount, exactly the value sent at the process step (tip included): EXECUTING with any other amount is refused with 400 ERR_SPECIFYING_AMOUNT_NOT_ALLOWED, so the payer pays what they approved and a payment's lines and tip add up to it. Required for EXECUTING. Optional for CONFIRMED, where it must equal the locked value (409 ERR_EXECUTION_MISMATCH).",
-        minimum: 0.01,
-        maximum: 9999999999999.99
+        exclusiveMinimum: 0
       },
       fee: {
-        type: ["number", "string"],
+        type: AMOUNT_TYPE,
         description: "The amount of the Fee Leg: payware's fee plus VAT where it applies. Echo back the `fee` value from the process/get response EXACTLY - payware calculates it and the institution transfers it in full to payware's fee account. Do not recompute it from feeFixed/feeRate and do not re-round it; it already carries the currency's smallest payable unit (2 decimals for EUR/USD, 0 for JPY, 3 for KWD). A recomputed value is rejected with ERR_FEE_MISMATCH. Required for EXECUTING; use 0 when no fee applies. Optional for CONFIRMED, where it must equal the locked value.",
-        minimum: 0,
-        maximum: 9999999999999.99
+        minimum: 0
       },
       currency: {
         type: "string",
@@ -499,7 +498,9 @@ ${JSON.stringify(result.error.details || result.error, null, 2)}
 8. **ERR_INVALID_FEE_LEG_OUTCOME**: a feeLegOutcome other than NOT_EXECUTED (no Fee Leg is executed before CONFIRMED, so none can have been returned). **ERR_INVALID_AUTHORISED_AT**: authorisedAt unreadable, more than 5 seconds after payware received the call, or more than 5 seconds before the processing call; nothing is locked, so send EXECUTING again with a correct authorisedAt or without one
 9. **ERR_FEE_MISMATCH**: the fee was recomputed or re-rounded instead of echoed from the process response
 10. **ERR_FEE_CONFIGURATION_UNAVAILABLE** (503): payware could not check the fee; nothing is locked and no money may move, and EXECUTING may be sent again later
-11. **ERR_INVALID_STATUS**, **ERR_MISSING_STATUS_MESSAGE**, **ERR_SPECIFYING_CURRENCY_NOT_ALLOWED**, **ERR_INVALID_AMOUNT**, **ERR_UNAUTHORIZED_OPERATION**
+11. **ERR_INVALID_STATUS**, **ERR_MISSING_STATUS_MESSAGE**, **ERR_SPECIFYING_CURRENCY_NOT_ALLOWED**, **ERR_INVALID_AMOUNT**, **ERR_INVALID_AMOUNT_FEE**, **ERR_UNAUTHORIZED_OPERATION**
+12. **ERR_DISABLED_ACCOUNT** (401): the institution is switched off and EXECUTING is refused; CONFIRMED and FAILED for a payment already locked are still accepted
+13. **ERR_CONCURRENT_MODIFICATION** (409): another call changed the transaction at the same moment; read it and send EXECUTING again if it is still open
 
 **Troubleshooting:**
 1. Verify transaction ID is correct: the pw id (up to 32 characters); this endpoint looks the id up as given, so a pr, pl, ps or pi id is not found: use the transactionId of the process response

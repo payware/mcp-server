@@ -124,7 +124,7 @@ payware's fee, never as a discrepancy.
 
 ⚠️ **Requires Standard or Premium.** This endpoint was ungated until 2026-08-21 and is now on the
 same plan gate as the rest of the transaction surface, so a **Basic** merchant - or an ISV acting on
-behalf of one - now gets **403**. If reading history started failing without a code change, this is
+behalf of one - now gets **403** \`ERR_UNAUTHORIZED_OPERATION\`. If reading history started failing without a code change, this is
 why. Financial institutions are unaffected; banks are always Premium.
 
 ⏱️ **Rate limited, like every payware endpoint.** A 429 carries \`ERR_RATE_LIMIT_EXCEEDED\` and a

@@ -48,7 +48,7 @@ function validateISVAuth(args) {
 export const registerAudioTool = {
   name: "payware_products_register_audio",
   annotations: CREATES,
-  description: `Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).
+  description: `Premium (PRM) plan only: the server answers 403 ERR_UNAUTHORIZED_OPERATION on any other plan (for an ISV, the merchant's plan).
 
 Register an audio file (soundbite) for a merchant's product (ISV operation).
 
@@ -144,7 +144,7 @@ ${audio.status === '1' ? '✅ Audio is ready for use in soundbite transactions' 
 export const getAudiosTool = {
   name: "payware_products_get_audios",
   annotations: READS,
-  description: "Get all registered audio files for a merchant's product (ISV operation). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Get all registered audio files for a merchant's product (ISV operation). Premium (PRM) plan only: the server answers 403 ERR_UNAUTHORIZED_OPERATION on any other plan (for an ISV, the merchant's plan).",
 
   inputSchema: {
     type: "object",
@@ -231,7 +231,7 @@ ${audiosList}`
 export const getAudioTool = {
   name: "payware_products_get_audio",
   annotations: READS,
-  description: "Get detailed information about a specific audio file (ISV operation). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Get detailed information about a specific audio file (ISV operation). Premium (PRM) plan only: the server answers 403 ERR_UNAUTHORIZED_OPERATION on any other plan (for an ISV, the merchant's plan).",
 
   inputSchema: {
     type: "object",
@@ -312,7 +312,7 @@ ${audio.status === '1' ? '✅ **Ready:** Audio is processed and ready for soundb
 export const updateAudioTool = {
   name: "payware_products_update_audio",
   annotations: CHANGES,
-  description: "Update audio information (title) or reassign audio to another product (ISV operation). Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Update audio information (title) or reassign audio to another product (ISV operation). Premium (PRM) plan only: the server answers 403 ERR_UNAUTHORIZED_OPERATION on any other plan (for an ISV, the merchant's plan).",
 
   inputSchema: {
     type: "object",
@@ -408,7 +408,7 @@ ${newProductId ? `- Reassigned from product ${productId} to ${newProductId}` : '
 export const deleteAudioTool = {
   name: "payware_products_delete_audio",
   annotations: CHANGES,
-  description: "Delete an audio file from a merchant's product (ISV operation). This action cannot be undone. Premium (PRM) plan only: the server answers 403 on any other plan (for an ISV, the merchant's plan).",
+  description: "Delete an audio file from a merchant's product (ISV operation). This action cannot be undone. Premium (PRM) plan only: the server answers 403 ERR_UNAUTHORIZED_OPERATION on any other plan (for an ISV, the merchant's plan).",
 
   inputSchema: {
     type: "object",

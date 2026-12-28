@@ -1,3 +1,5 @@
+import { decimalString } from './amount.js';
+
 /**
  * `items` on a merchant-created payment: the lines a payer's bank shows (what was bought, the delivery,
  * a discount, a tax), so the payer sees more than one amount.
@@ -80,7 +82,7 @@ export const MERCHANT_TIP_DESCRIPTION = `💁 **TIP** (\`tip\`, sent as \`trData
  */
 export function checkMerchantTip(tip, amount) {
   if (tip === undefined || tip === null) return undefined;
-  const text = String(tip).trim();
+  const text = decimalString(tip);
   if (!/^\d+(\.\d+)?$/.test(text) || !(Number(text) > 0)) {
     throw new Error('tip must be a plain decimal above zero at the currency\'s scale, e.g. "2.00" (payware refuses anything else with 400 ERR_INVALID_TIP)');
   }
@@ -119,7 +121,7 @@ export function buildItems(items, amount) {
     if (name.length < 1 || name.length > 100) throw new Error(`${where}: name must be 1 to 100 characters.`);
     if (/[\u0000-\u001F\u007F]/.test(name)) throw new Error(`${where}: name must not contain control characters.`);
     if (line.amount === undefined || line.amount === null || line.amount === '') throw new Error(`${where}: amount is required.`);
-    const out = { type, name, amount: String(line.amount) };
+    const out = { type, name, amount: decimalString(line.amount) };
     if (type === 'ITEM') {
       if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 99) {
         throw new Error(`${where}: an ITEM line needs a whole quantity from 1 to 99.`);
@@ -128,7 +130,7 @@ export function buildItems(items, amount) {
         throw new Error(`${where}: an ITEM line needs unitPrice.`);
       }
       out.quantity = line.quantity;
-      out.unitPrice = String(line.unitPrice);
+      out.unitPrice = decimalString(line.unitPrice);
     } else if (line.quantity !== undefined || line.unitPrice !== undefined) {
       throw new Error(`${where}: quantity and unitPrice belong on ITEM lines only.`);
     }

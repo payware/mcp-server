@@ -73,9 +73,9 @@ export function reportUnitIdOf(value) {
 }
 
 /**
- * The export formats, exactly the server's ReportOutputFormat. Anything else is not refused: the
- * server silently falls back to the report's default format (ReportBaseController.validateOutputFormat),
- * so an offered 'json' produced a PDF.
+ * The export formats, exactly the server's ReportOutputFormat. Anything else is
+ * refused with 400 ERR_INVALID_REPORT_OUTPUT_FORMAT (ReportBaseController.validateOutputFormat). No xml:
+ * the data server has no XML exporter, so such an export never came out.
  */
 export const EXPORT_FORMATS = {
   PDF: 'pdf',
@@ -84,7 +84,6 @@ export const EXPORT_FORMATS = {
   RTF: 'rtf',
   CSV: 'csv',
   HTML: 'html',
-  XML: 'xml',
   DOCX: 'docx',
   ODT: 'odt',
   ODS: 'ods'

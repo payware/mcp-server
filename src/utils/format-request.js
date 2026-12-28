@@ -4,6 +4,7 @@
 
 import { createMinimizedJSON } from '../core/utils/json-serializer.js';
 import { LOCAL } from '../shared/tool-annotations.js';
+import { decimalString } from '../shared/amount.js';
 
 /**
  * Format transaction request data
@@ -95,7 +96,7 @@ export function formatTransactionRequest(data) {
     ...(callbackUrl && { callbackUrl }),
     ...(passbackParams && { passbackParams }),
     trData: {
-      amount: amount !== undefined ? amount.toString() : '0.00',
+      amount: amount !== undefined ? decimalString(amount) : '0.00',
       currency,
       reasonL1,
       ...(reasonL2 && { reasonL2 })

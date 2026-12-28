@@ -60,7 +60,7 @@ export const getProductImageTool = {
         minimum: 1,
         maximum: 40,
         description: "QR code version, higher versions store more data (applies when type=QR)",
-        default: 10
+        default: 3
       },
       // Barcode Options
       barFormat: {
@@ -123,7 +123,7 @@ export const getProductImageTool = {
       qrBorder = 4,
       qrErrorCorrection = QR_ERROR_CORRECTION.QUARTILE,
       qrScale = 16,
-      qrVersion = 10,
+      qrVersion = 3,
       barFormat = IMAGE_FORMATS.SVG,
       barModuleWidth = 2,
       barBarHeight = 100,

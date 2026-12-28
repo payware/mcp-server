@@ -51,6 +51,47 @@ const MERCHANT_AUTH = { partnerId: 'TESTMRCH', privateKey: null, useSandbox: tru
 const BANK_AUTH = { partnerId: 'TESTBANK', privateKey: null, useSandbox: true };
 const ISV_AUTH = { merchantPartnerId: 'PZAYNMVE', oauth2Token: 'test-oauth2-token', useSandbox: true };
 
+describe('amounts', () => {
+  test('a string goes as given, a number as a plain decimal and never with an exponent', async () => {
+    const { decimalString } = await import('../src/shared/amount.js');
+    for (const [given, sent] of [
+      ['25.50', '25.50'], [' 0.00000001 ', '0.00000001'], ['100000000000000.5', '100000000000000.5'], [25.5, '25.5'], [0, '0'],
+      [1e-7, '0.0000001'], [1.5e-7, '0.00000015'], [2.05e-10, '0.000000000205'], [1e21, '1000000000000000000000'], [-1e-7, '-0.0000001']
+    ]) {
+      assert.equal(decimalString(given), sent, String(given));
+    }
+  });
+
+  test('a very small bitcoin amount reaches payware as a decimal', async () => {
+    const { createTransaction } = await import('../src/merchant/transactions/create-transaction.js');
+    server.respondWith(200, { transactionId: 'pw12345678' });
+    await asMerchant(() => createTransaction({ ...MERCHANT_AUTH, amount: 0.0000001, currency: 'BTC', reasonL1: 'Test' }));
+    assert.equal(server.lastRequest.json.trData.amount, '0.0000001');
+  });
+
+  test('the tools take an amount as a string or a number, with no limit payware does not have', async () => {
+    const tools = [
+      (await import('../src/merchant/transactions/create-transaction.js')).createTransactionTool,
+      (await import('../src/merchant/transactions/process-transaction.js')).processTransactionTool,
+      (await import('../src/payment-institution/transactions/create-pi-transaction.js')).createPITransactionTool,
+      (await import('../src/payment-institution/transactions/process-pi-transaction.js')).processPITransactionTool,
+      (await import('../src/payment-institution/transactions/finalize-transaction.js')).finalizeTransactionTool
+    ];
+    for (const tool of tools) {
+      const { type, minimum = 0, maximum } = tool.inputSchema.properties.amount;
+      assert.deepEqual([[...type].sort(), minimum, maximum], [['number', 'string'], 0, undefined], tool.name);
+    }
+  });
+
+  test('a product image asks for QR version 3 when none is given, as payware does', async () => {
+    for (const [file, tool] of [['merchant', 'getProductImageTool'], ['isv', 'getProductImageTool']]) {
+      const module = await import(`../src/${file}/products/get-product-image.js`);
+      const found = module[tool] ?? Object.values(module).find(t => t?.inputSchema);
+      assert.equal(found.inputSchema.properties.qrVersion.default, 3, file);
+    }
+  });
+});
+
 describe('every signed request', () => {
   test('carries a contentSha256 that matches the body exactly', async () => {
     const { createTransaction } = await import('../src/merchant/transactions/create-transaction.js');
@@ -1212,7 +1253,7 @@ describe('as a client sees the tools', () => {
     assert.notEqual(result.isError, true);
     const exportTool = tools.merchant.find(t => t.name === 'payware_data_export_report');
     assert.deepEqual([...exportTool.inputSchema.properties.outputFormat.enum].sort(),
-      ['csv', 'docx', 'html', 'odt', 'ods', 'pdf', 'rtf', 'xls', 'xlsx', 'xml'].sort());
+      ['csv', 'docx', 'html', 'odt', 'ods', 'pdf', 'rtf', 'xls', 'xlsx'].sort());
   });
 
   test('a tool that throws is an isError result, not a JSON-RPC error', async () => {

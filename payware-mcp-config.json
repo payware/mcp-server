@@ -3,7 +3,7 @@
     "payware": {
       "command": "node",
       "args": ["src/index.js"],
-      "cwd": "/mnt/d/git/payware/mcp",
+      "cwd": "/path/to/mcp",
       "env": {
         "NODE_ENV": "production"
       }

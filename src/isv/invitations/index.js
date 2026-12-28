@@ -394,7 +394,7 @@ export const getInvitationTool = {
 the create response. A lost link is re-issued in the payware portal (resend, or re-issue the pending
 ones), which mints a new link and voids the old one.
 
-**404** means no invitation with that id belongs to this ISV. Invitations are scoped to their
+**404** \`ERR_INVITATION_NOT_FOUND\` means no invitation with that id belongs to this ISV. Invitations are scoped to their
 creator, so another ISV's id reads as not-found rather than as forbidden.`,
 
   inputSchema: {

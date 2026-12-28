@@ -84,7 +84,7 @@ const COUNTRY = {
 };
 const MONEY = '^\\d+(\\.\\d+)?$';
 
-const PLAN_NOTE = 'Needs a plan that can ship: Standard or Premium. A Basic (BSC) merchant is refused with 403 `ERR_METHOD_NOT_ALLOWED_FOR_CURRENT_USER_PLAN`. Changes are audit-logged.';
+const PLAN_NOTE = 'Needs a plan that can ship: Standard or Premium. A Basic (BSC) merchant is refused with 403 `ERR_UNAUTHORIZED_OPERATION`. Changes are audit-logged.';
 
 const SHOP_ROW = {
   type: 'object',

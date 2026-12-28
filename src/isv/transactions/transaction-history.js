@@ -106,7 +106,7 @@ included (or as asked, when nobody processed it). Explain a difference between t
 payware's fee, never as a discrepancy.
 
 ⚠️ **The MERCHANT's plan governs, and this endpoint is now gated.** It was ungated until 2026-08-21
-and now requires Standard or Premium, so acting for a **Basic** merchant answers **403**.`,
+and now requires Standard or Premium, so acting for a **Basic** merchant answers **403** \`ERR_UNAUTHORIZED_OPERATION\`.`,
 
   inputSchema: {
     type: 'object',
@@ -190,8 +190,8 @@ ${JSON.stringify(tx, null, 2)}
 - ISV Partner ID: ${getPartnerIdSafe()}
 
 **Common causes:**
-- 404: the transaction is still ACTIVE (use \`payware_operations_get_transaction_status\`), or the id is wrong.
-- 403: the acting merchant is on the Basic plan, which does not include transaction history.`
+- 404 ERR_MISSING_TRANSACTION: the transaction is still ACTIVE (use \`payware_operations_get_transaction_status\`), or the id is wrong.
+- 403 ERR_UNAUTHORIZED_OPERATION: the acting merchant is on the Basic plan, which does not include transaction history.`
         }]
       };
     }

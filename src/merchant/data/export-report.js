@@ -9,7 +9,7 @@ import { reportCredentialsError } from '../../shared/data/report-credentials.js'
 export const exportReportTool = {
   name: "payware_data_export_report",
   annotations: CREATES,
-  description: "Export a READY report in a specific format (PDF, CSV, Excel, JSON). The report must be in READY status first.",
+  description: "Export a READY report in a specific format (PDF, XLS, XLSX, CSV, HTML, RTF, DOCX, ODT, ODS). The report must be in READY status first.",
   inputSchema: {
     type: "object",
     properties: {

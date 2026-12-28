@@ -111,7 +111,7 @@ display-only and appears only when higher than \`amount\`. The top-level \`amoun
 authoritative and are not repeated inside the object.
 
 ⚠️ **The MERCHANT's plan governs.** An on-behalf call inherits the acting merchant's plan, so this
-answers **403** for a **Basic** merchant. Which presentation fields come back also follows that plan:
+answers **403** \`ERR_UNAUTHORIZED_OPERATION\` for a **Basic** merchant. Which presentation fields come back also follows that plan:
 \`imageUrl\` and \`termsUrl\` are Standard and above.
 
 💰 **Amounts follow the currency, not a fixed two decimals.** Parse them with a decimal type and never

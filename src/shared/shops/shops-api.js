@@ -73,11 +73,11 @@ naming a shop outside your scope answers **403 \`ERR_SHOP_NOT_IN_SCOPE\`**. So i
 missing here, the merchant has not assigned it - ask them to, rather than passing the code anyway.
 
 ⚠️ **The MERCHANT's plan governs.** An on-behalf call inherits the acting merchant's plan, so this
-answers **403** when that merchant is on **Basic**.
+answers **403** \`ERR_UNAUTHORIZED_OPERATION\` when that merchant is on **Basic**.
 ` : `
-⚠️ **Requires Standard or Premium.** A Basic merchant gets **403**.
+⚠️ **Requires Standard or Premium.** A Basic merchant gets **403** \`ERR_UNAUTHORIZED_OPERATION\`.
 `}
-**Note on financial institutions:** banks do not own shops. A bank principal calling this gets 403,
+**Note on financial institutions:** banks do not own shops. A bank principal calling this gets the same 403,
 not an empty list.`,
 
     inputSchema: {

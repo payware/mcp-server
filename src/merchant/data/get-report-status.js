@@ -62,7 +62,7 @@ export const getReportStatusTool = {
         nextSteps = `
 **🎉 Report is Ready!**
 Use the "Export Report" tool with request ID: \`${requestId}\`
-Available formats: PDF, CSV, Excel, JSON`;
+Available formats: PDF, XLS, XLSX, CSV, HTML, RTF, DOCX, ODT, ODS`;
       } else if (data.status === 'QUEUED') {
         nextSteps = `
 **⏳ Report is Processing**

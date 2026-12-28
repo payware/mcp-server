@@ -161,7 +161,7 @@ ${merchantPartnerId ? `**ISV -> Merchant:** ${getPartnerIdSafe()} -> ${merchantP
 **Troubleshooting:**
 1. Verify POI ID format (must be pi + 8 alphanumeric chars, e.g., piABC12345)
 2. If 400 error: POI ID format is invalid (ERR_INVALID_POI_ID)
-3. If 404 error: POI not found or doesn't belong to merchant
+3. If 404 error: POI not found or doesn't belong to merchant (ERR_POI_NOT_FOUND)
 4. Check OAuth2 token validity
 
 **Timestamp:** ${result.timestamp}`

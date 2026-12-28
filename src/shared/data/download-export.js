@@ -23,10 +23,16 @@ const EXTENSIONS = {
   'application/vnd.oasis.opendocument.spreadsheet': 'ods',
   'application/rtf': 'rtf',
   'text/csv': 'csv',
-  'text/html': 'html',
-  'text/xml': 'xml',
-  'application/xml': 'xml'
+  'text/html': 'html'
 };
+
+/**
+ * CSV and HTML, the two exports that read as text. By the start of the type: 'xml' and 'text' anywhere in it also
+ * matched XLSX and DOCX (openxmlformats) and ODT (opendocument.text), whose bytes were then previewed as text.
+ */
+export function isTextExport(contentType) {
+  return String(contentType || '').toLowerCase().startsWith('text/');
+}
 
 function extensionOf(result) {
   const named = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(result.contentDisposition || '');
@@ -48,7 +54,7 @@ export function buildDownloadExportTool({ partnerType, authProperties = {}, auth
   return {
     name: 'payware_data_download_export',
     annotations: ADDS,
-    description: 'Download a READY export file (production only). A text export (CSV, HTML, XML) is previewed; with saveToFile the file is written to payware-mcp-downloads in the system temp directory and the result names its path. A binary export (PDF, XLS(X), DOCX, ODT, ODS, RTF) needs saveToFile.' + (descriptionSuffix ? ` ${descriptionSuffix}` : ''),
+    description: 'Download a READY export file (production only). A text export (CSV, HTML) is previewed; with saveToFile the file is written to payware-mcp-downloads in the system temp directory and the result names its path. A binary export (PDF, XLS(X), DOCX, ODT, ODS, RTF) needs saveToFile.' + (descriptionSuffix ? ` ${descriptionSuffix}` : ''),
     inputSchema: {
       type: 'object',
       properties: {
@@ -73,7 +79,7 @@ export function buildDownloadExportTool({ partnerType, authProperties = {}, auth
 
       const bytes = Buffer.from(result.data);
       const contentType = result.contentType || 'unknown';
-      const isText = /csv|json|text|xml|html/.test(contentType);
+      const isText = isTextExport(contentType);
 
       let saved = '';
       if (saveToFile) {

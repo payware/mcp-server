@@ -13,6 +13,14 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.12.1
+
+- **Amounts as decimal strings** - the transaction tools take an amount as a string such as "25.50" and send it exactly as given; a number still works and is never sent in exponent form
+- **Refusals name their code** - the descriptions name the error code of a 403 or 404 answer, for example `ERR_UNAUTHORIZED_OPERATION` when the merchant's plan does not include the operation
+- **Report formats** - the export tool offers the formats payware produces: PDF, XLS, XLSX, CSV, HTML, RTF, DOCX, ODT and ODS. XML is no longer offered, because payware never produced it
+- **Downloaded reports** - only CSV and HTML files are previewed as text; XLSX, DOCX and ODT files showed unreadable characters
+- **Documentation** - the parameters of the authentication and utility tools match the tools
+
 ## What's New in 2.12.0
 
 - **POS terminals on a merchant's processing** - `payware_operations_process_transaction` takes `producerPartnerId`, `terminalId` and `terminalManufacturer` when a terminal scans the payer's code, with the same rules as creating a transaction (merchant and ISV)
@@ -310,7 +318,7 @@ The payware MCP server transforms flat parameter inputs into the proper nested J
     "qrBorder": 4,                  // Border modules: 1-10 (default: 4)
     "qrErrorCorrection": "QUARTILE", // LOW, MEDIUM, QUARTILE, HIGH (default: QUARTILE)
     "qrScale": 16,                  // Pixel size: 1-100 (default: 16, irrelevant for SVG)
-    "qrVersion": 10                 // QR version: 1-40 (default: 3)
+    "qrVersion": 3                  // QR version: 1-40 (default: 3)
   },
   
   // BARCODE OPTIONS - Only included when type=BARCODE
@@ -370,28 +378,32 @@ Generate RSA key pair for API authentication.
 Create JWT token for API authentication.
 
 **Parameters:**
-- `partnerId` (required): Partner ID from payware
-- `privateKey` (required): RSA private key in PEM format
+- `partnerId` (optional): Partner ID from payware (default: `PAYWARE_PARTNER_ID`)
+- `privateKey` (optional): RSA private key in PEM format (default: the configured key of the environment)
+- `requestBody` (optional): The body of a POST, PUT or PATCH, which needs `contentSha256`
+- `useSandbox` (optional): Sign with the sandbox key (default: true) or the production key
 
 #### `payware_authentication_validate_jwt`
-Validate JWT token format and signature.
+Decode a JWT and check its claims and, with a body, its `contentSha256`.
 
 **Parameters:**
-- `token` (required): JWT token to validate
-- `partnerId` (required): Partner ID for validation
+- `jwtToken` (required): JWT token to validate
+- `expectedPayload` (optional): The request body the token was made for
 
 #### `payware_authentication_test_jwt`
-Test JWT token with payware API.
+Show how a JWT is built, step by step: the serialized body, its SHA-256 and the signed token. It calls no API.
 
 **Parameters:**
-- `token` (required): JWT token to test
-- `partnerId` (required): Partner ID
+- `partnerId` (optional): Partner ID (default: `PAYWARE_PARTNER_ID`)
+- `requestPayload` (optional): Sample body for the hash
+- `showPrivateKey` (optional): Show private key details (default: false)
+- `useSandbox` (optional): Use the sandbox key (default: true) or the production key
 
 #### `payware_authentication_setup_sandbox_auth`
 Setup sandbox authentication configuration.
 
 **Parameters:**
-- `partnerId` (required): Partner ID from payware
+- `partnerId` (optional): Partner ID from payware (default: `PAYWARE_PARTNER_ID`)
 - `privateKey` (optional): Private key for validation
 
 ### Transactions
@@ -420,8 +432,8 @@ Create a new transaction with full API structure support.
 **Key Parameters:**
 - `currency` (required): ISO 4217 code payware knows (an unknown code is refused)
 - `reasonL1` (required): Transaction description (max 100 chars)
-- `partnerId` (required): Partner ID from payware dashboard
-- `privateKey` (required): RSA private key for JWT signing
+- `partnerId` (optional): Partner ID from payware dashboard (default: `PAYWARE_PARTNER_ID`)
+- `privateKey` (optional): RSA private key for JWT signing (default: the configured key of the environment)
 - `amount` (optional): Currency value (default: "0.00" for flexible amounts)
 - `type` (optional): PLAIN, QR, or BARCODE (default: PLAIN)
 - `timeToLive` (optional): Payment timeout in seconds (default: 120), 60 up to the merchant's own ceiling: 600 unless the merchant raised it in the portal profile, at most 2592000 (30 days). The tool checks 60-2592000; payware refuses more than the ceiling with `ERR_INVALID_TTL`
@@ -441,8 +453,8 @@ Get status of ACTIVE transactions only. For completed/finalized transactions use
 
 **Parameters:**
 - `transactionId` (required): Transaction ID (starts with 'pw')
-- `partnerId` (required): Partner ID
-- `privateKey` (required): Private key for JWT signing
+- `partnerId` (optional): Partner ID (default: `PAYWARE_PARTNER_ID`)
+- `privateKey` (optional): Private key for JWT signing (default: the configured key of the environment)
 
 #### `payware_operations_simulate_callback`
 Simulate callback scenarios for testing. For a merchant, given only a transaction id with keys configured, it reads that payment and builds the callback from its real figures; with `amount`, `fee` or `items`, or without keys, it builds an example, labelled as one. It sends no callback.
@@ -451,9 +463,8 @@ Simulate callback scenarios for testing. For a merchant, given only a transactio
 - `transactionId` (required): Transaction ID
 - `status` (optional): CONFIRMED, DECLINED, FAILED, EXPIRED, or CANCELLED (default: CONFIRMED)
 - `callbackUrl` (optional): URL where callback would be sent
-- `amount` (optional): Transaction amount (default: 10.00)
+- `amount` (optional): Transaction amount (default: 57.60)
 - `currency` (optional): Currency (default: EUR)
-- `type` (optional): Transaction type (default: PLAIN)
 
 ### Utilities
 
@@ -483,21 +494,22 @@ Format and validate API requests with deterministic JSON serialization for SHA-2
 - `type` (required): transaction, headers, or curl
 - `data` (optional): Data to format
 - `jwtToken` (optional): JWT token for headers
-- `signature` (optional): Request signature
 - `endpoint` (optional): API endpoint for curl
 - `method` (optional): HTTP method (default: POST)
 
 #### `payware_utils_format_json_deterministic`
-Format JSON with deterministic property ordering for consistent SHA-256 calculation.
+Serialize JSON with sorted keys and no spaces, and calculate the SHA-256 of the result.
 
 **Parameters:**
-- `data` (required): Object to serialize
-- `minimize` (optional): Remove whitespace (default: true)
+- `payload` (required): Object to serialize
+- `showComparison` (optional): Show it beside standard JSON (default: true)
+- `calculateSHA256` (optional): Calculate the hash for `contentSha256` (default: true)
+- `validateConsistency` (optional): Check that repeated serialization gives the same string (default: false)
 
 #### `payware_utils_server_info`
 Get MCP server information and configuration.
 
-**Note:** All transaction data is serialized using consistent property ordering to prevent content hash mismatch errors.
+**Note:** The transaction tools serialize the body once, hash that string and send it unchanged.
 
 ## Agentic commerce against a local server
 
@@ -604,7 +616,7 @@ RSA keys are generated with Node's own `crypto`, and multipart uploads use Node'
 ```
 
 **Why this matters:**
-- Different property orders produce different SHA-256 hashes
+- The hash covers every byte of the body, so a body serialized again after hashing, with other spacing or property order, no longer matches
 - Hash mismatch results in `ERR_INVALID_CONTENT_HASH` errors
 - Server validates that JWT `contentSha256` matches request body SHA-256
 
@@ -616,20 +628,15 @@ RSA keys are generated with Node's own `crypto`, and multipart uploads use Node'
    - **Root Cause**: Public key registered with payware doesn't match your private key
    - **Solution**: Ensure the public key registered on payware site corresponds to your private key
    - **Verification**: Use `openssl rsa -in privateKey.pem -pubout` to extract public key from private key
-   - **Status**: ✅ Resolved - Keys must be properly registered on payware partner portal
 
 2. **Content Hash Mismatch Error (ERR_INVALID_CONTENT_HASH)**
-   - **Root Cause**: Inconsistent JSON property ordering
-   - **Solution**: Use deterministic JSON serialization (implemented in this server)
-   - **Symptoms**: Server logs show different expected vs actual SHA-256 hashes
-   - **Prevention**: Always use `createMinimizedJSON()` from `/src/core/utils/json-serializer.js`
-   - **Status**: ✅ Fixed - Deterministic JSON serialization implemented
+   - **Root Cause**: The body sent is not the string that was hashed, usually because an HTTP library serialized it again
+   - **Solution**: Serialize the body once, hash that string and send the same string. The tools of this server do so
 
 3. **Transaction Creation Failed**
    - Ensure all required parameters are provided
    - Check amount is non-negative
    - Verify transaction type is supported
-   - **Status**: ✅ Working - Create and cancel operations confirmed functional
 
 4. **MCP Connection Issues**
    - Ensure server is started with `npm start`

@@ -8,6 +8,7 @@ import { ITEMS_PROPERTY, ITEMS_DESCRIPTION, buildItems, MERCHANT_TIP_PROPERTY, M
 import { checkDeferredAllowed, deferredAllowedOption, DEFERRED_ALLOWED_DESCRIPTION } from '../../shared/deferred-transfer.js';
 import { checkTerminalFields } from '../../shared/terminal-fields.js';
 import { checkTimeToLive, TIME_TO_LIVE_DESCRIPTION, TIME_TO_LIVE_PARAGRAPH } from '../../shared/transaction-options.js';
+import { AMOUNT_TYPE, decimalString } from '../../shared/amount.js';
 
 /**
  * Create a transaction via payware API
@@ -104,7 +105,7 @@ export async function createTransaction({
     ...(terminalId && { terminalId }),
     ...(terminalManufacturer && { terminalManufacturer }),
     trData: {
-      amount: amount !== undefined ? amount.toString() : '0.00',
+      amount: amount !== undefined ? decimalString(amount) : '0.00',
       currency,
       reasonL1,
       ...(reasonL2 && { reasonL2 }),
@@ -293,10 +294,9 @@ ISV's software is running on that producer's hardware.`,
         description: "Transaction type"
       },
       amount: {
-        type: "number", 
-        description: "Amount as currency value (e.g., 25.50 for €25.50 or '15.75' for $15.75). Can be 0 for amount-flexible transactions. At most 15 significant digits and 15 integer digits (400 ERR_INVALID_AMOUNT_LENGTH)",
-        minimum: 0,
-        maximum: 9999999999999.99
+        type: AMOUNT_TYPE,
+        description: "Amount as currency value, best as a decimal string (e.g. \"25.50\" for €25.50). Can be 0 for amount-flexible transactions. At most 15 significant digits and 15 integer digits (400 ERR_INVALID_AMOUNT_LENGTH)",
+        minimum: 0
       },
       currency: {
         type: "string",

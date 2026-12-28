@@ -129,9 +129,9 @@ ${merchantPartnerId ? `**ISV -> Merchant:** ${getPartnerIdSafe()} -> ${merchantP
 **Status:** ${result.error.status || 'N/A'}
 
 **Common Issues:**
-- INVALID_POI_ID (400): POI ID format invalid (must be pi + 8 alphanumeric chars)
-- POI_NOT_FOUND (404): POI doesn't exist or doesn't belong to merchant
-- POI_NO_PENDING_PAYMENT (409): No pending price to cancel (POI already IDLE)
+- ERR_INVALID_POI_ID (400): POI ID format invalid (must be pi + 8 alphanumeric chars)
+- ERR_POI_NOT_FOUND (404): POI doesn't exist or doesn't belong to merchant
+- ERR_POI_NO_PENDING_PAYMENT (409): No pending price to cancel (POI already IDLE)
 
 **Timestamp:** ${result.timestamp}`
         }]

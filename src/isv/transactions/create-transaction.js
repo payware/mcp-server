@@ -7,6 +7,7 @@ import { CREATES } from '../../shared/tool-annotations.js';
 import { ITEMS_PROPERTY, ITEMS_DESCRIPTION, buildItems, MERCHANT_TIP_PROPERTY, MERCHANT_TIP_DESCRIPTION, checkMerchantTip } from '../../shared/transaction-items.js';
 import { checkDeferredAllowed, deferredAllowedOption, DEFERRED_ALLOWED_DESCRIPTION } from '../../shared/deferred-transfer.js';
 import { checkTimeToLive, TIME_TO_LIVE_DESCRIPTION, TIME_TO_LIVE_PARAGRAPH } from '../../shared/transaction-options.js';
+import { decimalString } from '../../shared/amount.js';
 
 /**
  * Create a transaction via payware API on behalf of a merchant (ISV)
@@ -105,7 +106,7 @@ export async function createTransaction({
       passbackParams: typeof passbackParams === 'string' ? passbackParams : JSON.stringify(passbackParams)
     }),
     trData: {
-      amount: amount !== undefined ? amount.toString() : '0.00',
+      amount: amount !== undefined ? decimalString(amount) : '0.00',
       currency,
       reasonL1,
       ...(reasonL2 && { reasonL2 }),
@@ -171,7 +172,7 @@ Requires valid OAuth2 token obtained from the merchant.
 **Authentication**: Uses ISV JWT with merchant partner ID in 'aud' claim and OAuth2 token in 'sub' claim.
 
 ⚠️ **The MERCHANT's plan governs, not the ISV's.** An on-behalf call inherits the plan of the merchant
-it acts for, so this endpoint answers **403** (\`ERR_METHOD_NOT_ALLOWED_FOR_CURRENT_USER_PLAN\`) when
+it acts for, so this endpoint answers **403** (\`ERR_UNAUTHORIZED_OPERATION\`) when
 that merchant is on **Basic**. Acting on behalf is no longer sufficient on its own - before
 2026-08-21 it was, and an ISV serving a Basic merchant could reach the transaction, product, shop and
 report APIs regardless of that merchant's plan. The same applies to

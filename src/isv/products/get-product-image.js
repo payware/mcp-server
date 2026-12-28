@@ -9,7 +9,7 @@ import { READS } from '../../shared/tool-annotations.js';
 export const getProductImageTool = {
   name: "payware_products_get_product_image",
   annotations: READS,
-  description: `Generate a QR code or barcode image for a merchant's product (ISV operation). The merchant's plan governs the call (Standard or Premium), and the product must be in a shop the merchant assigned to your ISV: a product that does not exist, belongs to another merchant or sits in a shop outside your scope gets the same plain 404.`,
+  description: `Generate a QR code or barcode image for a merchant's product (ISV operation). The merchant's plan governs the call (Standard or Premium), and the product must be in a shop the merchant assigned to your ISV: a product that does not exist, belongs to another merchant or sits in a shop outside your scope gets the same 404 ERR_RESOURCE_NOT_FOUND.`,
 
   inputSchema: {
     type: "object",
@@ -66,7 +66,7 @@ export const getProductImageTool = {
         minimum: 1,
         maximum: 40,
         description: "QR code version, higher versions store more data (applies when type=QR)",
-        default: 10
+        default: 3
       },
       // Barcode Options
       barFormat: {
@@ -121,7 +121,7 @@ export const getProductImageTool = {
       qrBorder = 4,
       qrErrorCorrection = QR_ERROR_CORRECTION.QUARTILE,
       qrScale = 16,
-      qrVersion = 10,
+      qrVersion = 3,
       barFormat = IMAGE_FORMATS.SVG,
       barModuleWidth = 2,
       barBarHeight = 100,

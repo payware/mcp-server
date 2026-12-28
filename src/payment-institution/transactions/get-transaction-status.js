@@ -143,7 +143,7 @@ your institution, \`account\` in your institution's format). \`fee\` is **the va
 finalize**; \`feeFixed\` and \`feeRate\` are informational, and recomputing the fee from them is rejected
 with ERR_FEE_MISMATCH.
 
-**Note:** This endpoint only returns pending transactions (ACTIVE or EXECUTING); once final it answers 404. Use \`payware_operations_get_transaction_history\` for completed/expired transactions.`,
+**Note:** This endpoint only returns pending transactions (ACTIVE or EXECUTING); once final it answers 404 ERR_MISSING_TRANSACTION. Use \`payware_operations_get_transaction_history\` for completed/expired transactions.`,
   inputSchema: {
     type: "object",
     properties: {

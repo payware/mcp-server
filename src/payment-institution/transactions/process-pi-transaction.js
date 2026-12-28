@@ -6,6 +6,7 @@ import { apiErrorResult } from '../../shared/api-errors.js';
 import { COMMITS } from '../../shared/tool-annotations.js';
 import { PAYER_PSEUDONYM_PROPERTIES, resolvePayerPseudonym, payerPseudonymLine } from '../../shared/payer-pseudonym.js';
 import { pathSegment } from '../../shared/path-segment.js';
+import { AMOUNT_TYPE, decimalString } from '../../shared/amount.js';
 
 /** Product, placement and soundbite codes: the server takes reasonL1 from the product when it is omitted. */
 const PRODUCT_CODE = /^(pr|pl|ps)/;
@@ -36,7 +37,7 @@ export function checkProcessArgs({ transactionId, amount, reasonL1 }) {
  */
 export function checkTip({ tip, amount }) {
   if (tip === undefined || tip === null) return undefined;
-  const text = String(tip).trim();
+  const text = decimalString(tip);
   if (!/^\d+(\.\d+)?$/.test(text) || !(Number(text) > 0)) {
     throw new Error('tip must be a plain decimal above zero at the currency\'s scale, e.g. "2.00" (payware refuses anything else with 400 ERR_INVALID_TIP)');
   }
@@ -121,7 +122,7 @@ export async function processPITransaction({
     ...(passbackParams && { passbackParams }),
     ...(paymentMethod && { paymentMethod }),
     trData: {
-      amount: amount.toString(),
+      amount: decimalString(amount),
       currency,
       reasonL1,
       ...(reasonL2 && { reasonL2 }),
@@ -266,10 +267,9 @@ export const processPITransactionTool = {
       // Sent by the payer's institution only, that is without account (kb FI API, Payer pseudonym)
       ...PAYER_PSEUDONYM_PROPERTIES,
       amount: {
-        type: ["number", "string"],
+        type: AMOUNT_TYPE,
         description: "Amount to process, above zero (required: the server refuses a process without one, ERR_INVALID_AMOUNT). As the payer: exactly the amount the payment asks (its total when it has lines, else its amount), or that + tip when you send tip; more is 409 ERR_AMOUNT_NOT_TOTAL, less 400 ERR_INVALID_AMOUNT (409 as well on an offer, a session or a POI). Only a payer-set amount (0.00) is typed freely. As the payee: at most what the payer offered. EXECUTING then carries exactly this amount. At most 15 significant and 15 integer digits (400 ERR_INVALID_AMOUNT_LENGTH).",
-        minimum: 0.01,
-        maximum: 9999999999999.99
+        exclusiveMinimum: 0
       },
       currency: {
         type: "string",

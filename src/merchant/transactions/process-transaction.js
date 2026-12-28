@@ -6,6 +6,7 @@ import { apiErrorResult } from '../../shared/api-errors.js';
 import { COMMITS } from '../../shared/tool-annotations.js';
 import { pathSegment } from '../../shared/path-segment.js';
 import { checkTerminalFields } from '../../shared/terminal-fields.js';
+import { AMOUNT_TYPE, decimalString } from '../../shared/amount.js';
 
 /**
  * Process a transaction via payware API (for merchants accepting payments)
@@ -69,7 +70,7 @@ export async function processTransaction({
     ...(terminalId && { terminalId }),
     ...(terminalManufacturer && { terminalManufacturer }),
     trData: {
-      amount: amount.toString(),
+      amount: decimalString(amount),
       currency,
       reasonL1,
       ...(reasonL2 && { reasonL2 })
@@ -162,10 +163,9 @@ export const processTransactionTool = {
         pattern: "^(pw|pr|pl|ps)[0-9A-Za-z]{8,30}$"
       },
       amount: {
-        type: ["number", "string"], 
-        description: "Amount as currency value to process (e.g., 25.50 for €25.50). Must be positive. At most 15 significant and 15 integer digits (400 ERR_INVALID_AMOUNT_LENGTH)",
-        minimum: 0.01,
-        maximum: 9999999999999.99
+        type: AMOUNT_TYPE,
+        description: "Amount as currency value to process, best as a decimal string (e.g. \"25.50\" for €25.50). Must be positive. At most 15 significant and 15 integer digits (400 ERR_INVALID_AMOUNT_LENGTH)",
+        exclusiveMinimum: 0
       },
       currency: {
         type: "string",

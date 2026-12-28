@@ -746,6 +746,18 @@ describe('generated Node.js programs', () => {
 });
 
 describe('local side effects', () => {
+  test('only the CSV and HTML exports are previewed as text', async () => {
+    const { isTextExport } = await import('../src/shared/data/download-export.js');
+    for (const type of ['text/csv', 'text/html;charset=UTF-8']) assert.equal(isTextExport(type), true, type);
+    // As the data server names them (ReportExporter).
+    for (const type of [
+      'application/pdf', 'application/rtf', 'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet', undefined
+    ]) assert.equal(isTextExport(type), false, String(type));
+  });
+
   test('a saved export goes to the temp directory and the result says where', async () => {
     // It was written to a fixed path on one developer's machine, which no other machine has.
     const { tmpdir: systemTmp } = await import('node:os');

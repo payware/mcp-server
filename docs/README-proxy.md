@@ -33,7 +33,7 @@ List all available MCP tools
 {
   "tools": [
     {
-      "name": "generate_rsa_keys",
+      "name": "payware_authentication_generate_rsa_keys",
       "description": "Generate RSA key pair for payware API authentication"
     }
   ]
@@ -86,7 +86,7 @@ curl -X POST http://localhost:3001/mcp \
   -d '{
     "method": "tools/call",
     "params": {
-      "name": "generate_rsa_keys",
+      "name": "payware_authentication_generate_rsa_keys",
       "arguments": {}
     }
   }'

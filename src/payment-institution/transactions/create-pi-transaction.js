@@ -6,6 +6,7 @@ import { apiErrorResult } from '../../shared/api-errors.js';
 import { QR_OPTION_PROPERTIES, BARCODE_OPTION_PROPERTIES, buildQrOptions, buildBarOptions } from '../../shared/media-options.js';
 import { CREATES } from '../../shared/tool-annotations.js';
 import { PAYER_PSEUDONYM_PROPERTIES, resolvePayerPseudonym, payerPseudonymLine } from '../../shared/payer-pseudonym.js';
+import { AMOUNT_TYPE, decimalString } from '../../shared/amount.js';
 
 /**
  * Create a payment institution transaction via payware API
@@ -101,7 +102,7 @@ export async function createPITransaction({
     // answered 400; then without the amount, which answered 400 too. 0.00 is the flexible amount, as
     // the merchant tool sends.
     trData: {
-      amount: amount !== undefined && amount !== null && amount !== '' ? amount.toString() : '0.00',
+      amount: amount !== undefined && amount !== null && amount !== '' ? decimalString(amount) : '0.00',
       currency,
       ...(reasonL1 && { reasonL1 }),
       ...(reasonL2 && { reasonL2 })
@@ -220,10 +221,9 @@ export const createPITransactionTool = {
         default: "PLAIN"
       },
       amount: {
-        type: "number",
-        description: "Amount as currency value (e.g., 25.50 for €25.50). Can be 0 for amount-flexible transactions",
-        minimum: 0,
-        maximum: 9999999999999.99
+        type: AMOUNT_TYPE,
+        description: "Amount as currency value, best as a decimal string (e.g. \"25.50\" for €25.50). Can be 0 for amount-flexible transactions",
+        minimum: 0
       },
       currency: {
         type: "string",
