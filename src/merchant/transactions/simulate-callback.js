@@ -17,12 +17,12 @@ export function feeVatFor(fee, feeVat) {
 }
 
 /** Callback line fields: what the server copies from a payment's lines, with no image or terms fields. */
-const CALLBACK_ITEM_FIELDS = ['type', 'productId', 'name', 'quantity', 'unitPrice', 'amount', 'country'];
+const CALLBACK_ITEM_FIELDS = ['type', 'productId', 'name', 'quantity', 'unitPrice', 'amount', 'country', 'placementId'];
 
 /** The `items` parameter of both simulate tools, one definition. */
 export const CALLBACK_ITEMS_PROPERTY = {
   type: 'array',
-  description: 'Lines of a payment that has them (a product payment with a quantity, a purchase session, a merchant payment created with items): the callback then carries items and their total (the sum of the lines: what was sold). Each line: type (ITEM, SHIPPING, DISCOUNT, TAX or SURCHARGE), name, amount, and for an ITEM productId, quantity and unitPrice, for a SHIPPING line payware priced the country (a merchant\'s own lines carry none). A tip is never a line: give it as tip. Callback lines carry no images or terms. With items, leave amount out: on CONFIRMED it is worked out as total + tip minus fee, on any other status it is total + tip.',
+  description: 'Lines of a payment that has them (a product payment with a quantity, a purchase session, a merchant payment created with items): the callback then carries items and their total (the sum of the lines: what was sold). Each line: type (ITEM, SHIPPING, DISCOUNT, TAX or SURCHARGE), name, amount, and for an ITEM productId, quantity and unitPrice (and placementId, the placement that line came from, on a basket paid in a bank app), for a SHIPPING line payware priced the country (a merchant\'s own lines carry none). A tip is never a line: give it as tip. Callback lines carry no images or terms. With items, leave amount out: on CONFIRMED it is worked out as total + tip minus fee, on any other status it is total + tip.',
   items: {
     type: 'object',
     additionalProperties: false,
@@ -33,7 +33,8 @@ export const CALLBACK_ITEMS_PROPERTY = {
       quantity: { type: 'integer', minimum: 1, maximum: 99, description: 'ITEM lines: how many' },
       unitPrice: { type: 'string', description: 'ITEM lines: price of one unit, a decimal string' },
       amount: { type: 'string', description: 'The line total, a decimal string; negative only on a DISCOUNT' },
-      country: { type: 'string', description: 'SHIPPING lines payware priced: ISO 3166-1 alpha-2 country of the delivery. A merchant\'s own lines carry none' }
+      country: { type: 'string', description: 'SHIPPING lines payware priced: ISO 3166-1 alpha-2 country of the delivery. A merchant\'s own lines carry none' },
+      placementId: { type: 'string', description: 'ITEM lines of a basket the payer filled in their bank app, Premium merchants only: the placement (pl + 8 characters) the line came from. Absent when it came from none, or when a heard ad was not yet known at the moment of the callback' }
     },
     required: ['type', 'name', 'amount']
   }
@@ -208,7 +209,7 @@ export function generateMockCallback(transactionId, status = 'CONFIRMED', option
     case 'DECLINED':
       return {
         ...basePayload,
-        statusMessage: statusMessage || 'Insufficient funds'
+        statusMessage: statusMessage || 'Payment not completed'
       };
 
     case 'FAILED':
@@ -382,7 +383,7 @@ with pauses that double from 2 seconds to at most 5 minutes, until the endpoint 
 2xx. That pair is stable across every retry of the same event, and it is the key payware guarantees.
 A handler that does not deduplicate will eventually process one payment twice.
 
-**Payments with a product, a placement, a session or lines.** The payload also carries, when they apply and absent otherwise: \`productId\` (the product the payment came from), \`placementId\` (the placement it is attributed to, Premium only), \`sessionId\` (the purchase session's pa id) and \`items\` with their \`total\` (type, productId, name, quantity, unitPrice, amount, and country on a delivery line payware priced; no images). \`total\` is the sum of the lines, what was sold. **A tip is never a line**: the payload carries it as \`tip\` (absent without one), yours, sent when you created the payment, or the payer's, added in their bank where your shop allows tips; the payer paid \`total\` + \`tip\` and the fee applies to the whole of it. On CONFIRMED \`amount\` is net of the fee, so **\`amount\` + \`fee\` = \`total\` + \`tip\`**; on any other status nothing was paid and \`amount\` equals \`total\` + \`tip\`. Give \`items\` (and \`tip\`) and leave \`amount\` out: the tool works it out, and refuses an \`amount\` the server would never send with those lines.
+**Payments with a product, a placement, a session or lines.** The payload also carries, when they apply and absent otherwise: \`productId\` (the product the payment came from), \`placementId\` (the placement it is attributed to, Premium only), \`sessionId\` (the pa id of a session a buyer's agent prepared) and \`items\` with their \`total\` (type, productId, name, quantity, unitPrice, amount, country on a delivery line payware priced, and placementId on a line of a basket that came from a placement, Premium only; no images). A basket the payer filled in their bank app carries no \`sessionId\`, and \`placementId\` beside \`productId\` only when it has one product: its placements are on its lines. \`total\` is the sum of the lines, what was sold. **A tip is never a line**: the payload carries it as \`tip\` (absent without one), yours, sent when you created the payment, or the payer's, added in their bank where your shop allows tips; the payer paid \`total\` + \`tip\` and the fee applies to the whole of it. On CONFIRMED \`amount\` is net of the fee, so **\`amount\` + \`fee\` = \`total\` + \`tip\`**; on any other status nothing was paid and \`amount\` equals \`total\` + \`tip\`. Give \`items\` (and \`tip\`) and leave \`amount\` out: the tool works it out, and refuses an \`amount\` the server would never send with those lines.
 
 **Not on this payload:** \`deliveryAddress\` (removed 2026-08-07 - fetch it from
 \`payware_operations_get_transaction_history\`, which is authenticated and tenant-scoped),

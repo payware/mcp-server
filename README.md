@@ -13,6 +13,13 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 - **Payment Institutions** - Process A2A transfers, handle Payment Choice Architecture with multiple payment methods
 - **Payers** - A buying agent acting for a person: read a payment link, open a purchase session and follow the payment, with no keys at all
 
+## What's New in 2.13.0
+
+- **Several products, one payment** - `payware_fi_create_purchase_session` turns the products a bank's customer collected into one purchase session (`pa`), with one delivery, one total and one payment. Offers carry `product.basketKey`: products with the same key can be paid together (payment institutions)
+- **Which products a refusal concerns** - the errors of a purchase session name them in `products`, so an app can offer to remove them
+- **Changing a payment after processing** - a repeated process call with another address, tip or amount is refused with 409 `ERR_ALREADY_PROCESSED`; the tools explain how to close the payment and process again
+- **Callbacks of baskets** - the callback simulator shows `placementId` on each product line, the ad that product came from (merchant and ISV)
+
 ## What's New in 2.12.1
 
 - **Amounts as decimal strings** - the transaction tools take an amount as a string such as "25.50" and send it exactly as given; a number still works and is never sent in exponent form
@@ -115,6 +122,7 @@ Releases are published to npm as `@payware/mcp-server` and to the official [MCP 
 ### 💳 Transaction Tools
 - **Create Transaction**: Support PLAIN, QR, and BARCODE transactions
 - **Process Transaction**: Process transactions with Payment Choice Architecture support
+- **Purchase Session**: For payment institutions, several products of one shop collected in the institution's app and paid with one transaction (`payware_fi_create_purchase_session`)
 - **Transaction Status**: Check transaction status by ID
 - **Transaction History**: Get finalized transaction details
 - **Callback Simulation**: Test callback scenarios for merchants and payment institutions

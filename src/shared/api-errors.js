@@ -49,9 +49,13 @@ const UNIVERSAL_STATUS_GUIDANCE = {
     label: 'Conflict',
     guidance:
       'The request was well formed and conflicts with the current state - most often ' +
-      'ERR_ALREADY_PROCESSED, which is the answer to submitting the same transaction twice. Treat ' +
-      'it as "already done" rather than as a failure: re-read the transaction before retrying, or ' +
-      'the retry will conflict again.'
+      'ERR_ALREADY_PROCESSED: the transaction was already processed, or is locked or closed, and this ' +
+      'request changed nothing. Do not send it again as it is: read the transaction first. When it ' +
+      'is paid or EXECUTING, treat it as "already done" and do not pay again. When an institution ' +
+      'repeated its own processing call with another deliveryAddress, tip or amount (or left the ' +
+      'address out) before EXECUTING, nothing has been paid and the first values stand: to change ' +
+      'them, send DECLINED for that pw, then process the pa or the offer again. Never decline a ' +
+      'payment that belongs to another payer.'
   },
   429: {
     label: 'Rate limited',
@@ -206,4 +210,22 @@ export function apiErrorResult(error) {
     },
     timestamp: new Date().toISOString()
   };
+}
+
+/**
+ * The products a refusal names, as a line for the tool's answer, or '' when it names none.
+ *
+ * Refusals of a purchase session an institution creates or pays carry `products`: [{id, productId, name}], the last
+ * two absent when payware does not know them. `id` is the code the caller sent.
+ *
+ * @param {Object} error the `error` of an apiErrorResult
+ */
+export function productsAtFault(error) {
+  const products = error?.details?.products;
+  if (!Array.isArray(products) || products.length === 0) return '';
+  const named = products.map(({ id, productId, name }) => {
+    const known = [name, productId !== id && productId].filter(Boolean).join(', ');
+    return known ? `${id} (${known})` : id;
+  });
+  return `- Products concerned: ${named.join('; ')}\n`;
 }

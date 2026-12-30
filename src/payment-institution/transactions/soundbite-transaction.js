@@ -92,6 +92,8 @@ export const soundbiteTransactionTool = {
 - No match: an empty body. Nothing was recognised (or the product is inactive): keep listening.
 - 503 ERR_RECOGNITION_BUSY: recognition is at capacity. Keep the recording and send it again after the Retry-After seconds.
 
+**Basket:** \`product.basketKey\`, when present, says which products can be paid together: collect those with the same key and create one session from them with \`payware_fi_create_purchase_session\`, sending the \`ps\` id as the line's id.
+
 **Then:** process the returned transactionId with \`payware_operations_process_transaction\` on the API host, and finalize the pw transaction that processing returns.
 
 **Soundbite-Session:** optionally one random UUID per tap, the same on every query of that tap, so its answers keep one id.

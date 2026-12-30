@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { createJWTToken } from '../../core/auth/jwt-token.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
-import { apiErrorResult } from '../../shared/api-errors.js';
+import { apiErrorResult, productsAtFault } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
 
 /**
@@ -57,7 +57,7 @@ export const quoteTool = {
 
 **Endpoint:** GET /transactions/{id}/quote  (institutions only)
 
-**Works for** \`pr\`, \`pl\`, \`ps\` and \`pa\` ids. \`deliveryCountry\` (ISO 3166-1 alpha-2, e.g. BG) and \`quantity\` (1-99, default 1) are as on the offer read; \`quantity\` is ignored for a \`pa\`, whose lines are fixed. **For a \`pa\` the quote prices the country you give**, while the offer read prices a session that holds an address for that address's country: quote when your payer delivers somewhere else, and send that total. A session is re-priced for your payer's country, never refused for its price, whoever entered its address. Any other id prefix is 400 \`ERR_INVALID_TRANSACTION_ID\`; an unknown or inactive product 404 \`ERR_MISSING_PRODUCT\`; a session 404 \`ERR_SESSION_NOT_FOUND\` or \`ERR_SESSION_EXPIRED\`.
+**Works for** \`pr\`, \`pl\`, \`ps\` and \`pa\` ids. \`deliveryCountry\` (ISO 3166-1 alpha-2, e.g. BG) and \`quantity\` (1-99, default 1) are as on the offer read; \`quantity\` is ignored for a \`pa\`, whose lines are fixed. **For a \`pa\` the quote prices the country you give**, while the offer read prices a session that holds an address for that address's country: quote when your payer delivers somewhere else, and send that total. A session is re-priced for your payer's country, never refused for its price, whoever entered its address. Any other id prefix is 400 \`ERR_INVALID_TRANSACTION_ID\`; an unknown or inactive product 404 \`ERR_MISSING_PRODUCT\`; a session 404 \`ERR_SESSION_NOT_FOUND\` (also one another institution created) or \`ERR_SESSION_EXPIRED\`, 409 \`ERR_SESSION_COMPLETED\` once paid, or 409 \`ERR_SESSION_ITEM_UNAVAILABLE\` when a product went off sale (for a session your institution created, also when a product moved to another shop or currency, became payer-priced (0.00), or is shippable on a plan without delivery; \`products\` names it).
 
 **Returns** \`transactionId\`, \`currency\`, \`quantity\` (not for a \`pa\`), \`deliveryCountry\` and \`countryServed\` (when a country was given and something is shipped), \`items\`, \`total\` and, for shippable products, \`delivery\`:
 - \`items\`: ITEM lines (\`productId\`, \`name\`, \`quantity\`, \`unitPrice\`, \`amount\`) and, when the product is shippable and the country is served, a SHIPPING line named "Delivery" with its \`country\` (the amount may be 0.00). Translate lines by \`type\`, never by \`name\`.
@@ -72,7 +72,7 @@ Next: process with \`payware_operations_process_transaction\`, sending the same 
     properties: {
       transactionId: {
         type: 'string',
-        description: "The id to quote: 'pr' (product), 'pl' (placement), 'ps' (soundbite) or 'pa' (an agent purchase session). Not a pw or pi id",
+        description: "The id to quote: 'pr' (product), 'pl' (placement), 'ps' (soundbite) or 'pa' (a purchase session, an agent's or your own). Not a pw or pi id",
         pattern: '^(pr|pl|ps|pa)[0-9A-Za-z]{8,30}$'
       },
       deliveryCountry: {
@@ -137,7 +137,7 @@ Next: process with \`payware_operations_process_transaction\`, sending the same 
 - Message: ${result.error.message}
 - Status: ${result.error.status || 'N/A'}
 - Code: ${result.error.errorCode || 'N/A'}
-
+${productsAtFault(result.error)}
 **Common causes:** ERR_INVALID_DELIVERY_COUNTRY and ERR_INVALID_QUANTITY (400), ERR_INVALID_TRANSACTION_ID (400: only pr, pl, ps and pa can be quoted), ERR_MISSING_PRODUCT, ERR_SESSION_NOT_FOUND or ERR_SESSION_EXPIRED (404).
 
 **Timestamp:** ${result.timestamp}`

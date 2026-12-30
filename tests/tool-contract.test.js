@@ -259,7 +259,7 @@ describe('surface coverage', () => {
       'payware_shops_get_delivery', 'payware_shops_set_delivery',
       'payware_products_get_delivery', 'payware_products_set_delivery'
     ],
-    payment_institution: ['payware_fi_quote'],
+    payment_institution: ['payware_fi_quote', 'payware_fi_create_purchase_session'],
     payer: ['payware_payer_read_link', 'payware_payer_check_price', 'payware_payer_create_session', 'payware_payer_watch'],
     isv: [
       'payware_shops_list',

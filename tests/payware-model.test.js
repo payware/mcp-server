@@ -304,6 +304,20 @@ describe('the payware model', () => {
     assert.deepEqual([read.json.amount, read.json.tip, read.json.tipsAllowed], ['22.00', '2.00', undefined]);
   });
 
+  test('takes a purchase session from an institution only, and does not repeat a malformed id', async () => {
+    const lines = [{ id: 'pr12345678', quantity: 1 }];
+    const merchant = await send(payware.sandbox, { method: 'POST', path: '/api/purchase-sessions', body: { lines } });
+    assert.deepEqual([merchant.status, merchant.json.errorCode], [403, 'ERR_UNAUTHORIZED_OPERATION']);
+    const bank = body => send(payware.sandbox, { method: 'POST', path: '/api/purchase-sessions', body, iss: 'TESTBANK' });
+    const created = await bank({ lines });
+    assert.deepEqual([created.status, created.headers.get('location'), created.json.transactionId], [201, '/api/transactions/pa12345678', 'pa12345678']);
+    const malformed = await bank({ lines: [...lines, { id: 'pw12345678', quantity: 1 }] });
+    assert.deepEqual([malformed.status, malformed.json.errorCode], [400, 'ERR_SESSION_INVALID_LINES']);
+    assert.ok(!('products' in malformed.json));
+    const tooMany = await bank({ lines: [{ id: 'pr12345678', quantity: 100 }] });
+    assert.deepEqual(tooMany.json.products.map(p => p.id), ['pr12345678']);
+  });
+
   test('refuses a product start date before today, on create and on an update that names one', async () => {
     const r = await send(payware.sandbox, { method: 'PATCH', path: `/api/products/${IDS.PRODUCT}`, body: { prData: { activeFrom: '2020-01-01' } } });
     assert.deepEqual([r.status, r.json.errorCode], [400, 'ERR_INVALID_ACTIVE_FROM_DATE']);

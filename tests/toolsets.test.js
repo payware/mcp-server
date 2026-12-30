@@ -44,6 +44,7 @@ describe('toolset membership', () => {
     assert.equal(toolsetOf('payware_products_get_delivery'), 'products');
     assert.equal(toolsetOf('payware_products_set_delivery'), 'products');
     assert.equal(toolsetOf('payware_fi_quote'), 'transactions');
+    assert.equal(toolsetOf('payware_fi_create_purchase_session'), 'transactions');
     for (const name of ['read_link', 'check_price', 'create_session', 'watch']) assert.equal(toolsetOf(`payware_payer_${name}`), 'payer');
   });
 

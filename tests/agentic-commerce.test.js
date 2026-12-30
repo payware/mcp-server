@@ -354,6 +354,16 @@ describe('simulate callback: product, placement, session and items', () => {
   }
 
   for (const [role, registry, extra] of [['merchant', getMerchantTools, {}], ['isv', getISVTools, { merchantPartnerId: 'PZAYNMVE' }]]) {
+    test(`${role}: a basket's line carries the placement it came from, and a line without one has no key`, async () => {
+      const items = [{ ...LINES[0], placementId: 'pl12345678' }, { ...LINES[0], productId: 'pr2222222b', name: 'Song' }, LINES[1]];
+      const payload = payloadOf(await tool(registry(), 'payware_operations_simulate_callback').handler({ ...extra, transactionId: 'pw12345678', items }));
+      assert.deepEqual(payload.items, items);
+      assert.deepEqual(payload.items.map(line => 'placementId' in line), [true, false, false]);
+      assert.ok(!('sessionId' in payload) && !('placementId' in payload), 'the lines do not put anything beside them');
+    });
+  }
+
+  for (const [role, registry, extra] of [['merchant', getMerchantTools, {}], ['isv', getISVTools, { merchantPartnerId: 'PZAYNMVE' }]]) {
     test(`${role}: with items and no amount the money follows the lines: CONFIRMED amount = total - fee, other statuses amount = total`, async () => {
       const simulate = args => tool(registry(), 'payware_operations_simulate_callback').handler({ ...extra, transactionId: 'pw12345678', items: LINES, ...args });
       const confirmed = payloadOf(await simulate({ fee: '1.29' }));
@@ -549,6 +559,136 @@ describe('institution tools', () => {
   });
 });
 
+describe('institution tools: a purchase session from collected products', () => {
+  const fi = name => tool(getPaymentInstitutionTools(), name);
+  const create = args => as('payment_institution', () => fi('payware_fi_create_purchase_session').handler(args));
+  const sent = () => payware.sandbox.lastRequest;
+
+  test('the lines go as given, in order, with the country, signed over the exact body', async () => {
+    payware.reset();
+    const lines = [{ id: PRODUCT, quantity: 1 }, { id: 'ps2222222b', quantity: 2 }];
+    const result = await create({ lines, deliveryCountry: 'BG' });
+    assert.equal(`${sent().method} ${sent().path}`, 'POST /api/purchase-sessions');
+    assert.deepEqual(sent().json, { deliveryCountry: 'BG', lines });
+    assert.equal(sent().contentHashMatches, true);
+    assert.equal(sent().jwt.signatureValid, true);
+    assert.notEqual(result.isError, true);
+    assert.match(text(result), /Purchase session pa12345678 created/);
+    assert.match(text(result), /SHIPPING Delivery \(BG\): 5\.00 EUR/);
+    assert.match(text(result), /Total: 64\.50 EUR/);
+    assert.match(text(result), /deliveryAddress/, 'a shippable basket needs an address when it is processed');
+  });
+
+  test('without a country the body holds the lines only, and nothing is said about delivery to it', async () => {
+    payware.reset();
+    const result = await create({ lines: [{ id: 'ps2222222b', quantity: 1 }] });
+    assert.deepEqual(sent().json, { lines: [{ id: 'ps2222222b', quantity: 1 }] });
+    assert.doesNotMatch(text(result), /does not deliver/);
+    assert.doesNotMatch(text(result), /deliveryAddress/);
+  });
+
+  test('two codes of one product are sent as they are and come back as one line', async () => {
+    payware.reset();
+    const lines = [{ id: 'pl12345678', quantity: 1 }, { id: PRODUCT, quantity: 2 }];
+    const result = await create({ lines });
+    assert.deepEqual(sent().json.lines, lines);
+    assert.notEqual(result.isError, true);
+    assert.match(text(result), /ITEM Vase x3: 120\.00 EUR/);
+  });
+
+  test('a country the shop does not serve is a session with a warning, not a refusal', async () => {
+    payware.reset();
+    const result = await create({ lines: [{ id: PRODUCT, quantity: 1 }], deliveryCountry: 'DE' });
+    assert.notEqual(result.isError, true);
+    assert.match(text(result), /does not deliver this basket to DE[\s\S]*ERR_DELIVERY_COUNTRY_NOT_SERVED/);
+  });
+
+  test('a refusal names every product at fault, with its name', async () => {
+    payware.reset();
+    const result = await create({ lines: [{ id: PRODUCT, quantity: 1 }, { id: 'pr3333333c', quantity: 1 }, { id: 'pl4444444d', quantity: 1 }] });
+    assert.equal(sent().response.status, 400);
+    assert.equal(result.isError, true);
+    assert.match(text(result), /ERR_SESSION_MIXED_SHOPS/);
+    assert.match(text(result), /Products concerned: pr3333333c \(Lamp\); pl4444444d \(Chair, pr4444444d\)/);
+    assert.match(text(result), /Correlation ID: test-correlation-id/);
+  });
+
+  test('a product payware does not know is named by its id alone', async () => {
+    payware.reset();
+    const result = await create({ lines: [{ id: PRODUCT, quantity: 1 }, { id: 'pl9999999z', quantity: 1 }] });
+    assert.equal(sent().response.status, 404);
+    assert.match(text(result), /ERR_MISSING_PRODUCT/);
+    assert.match(text(result), /Products concerned: pl9999999z\n/);
+  });
+
+  test('a product whose price the payer sets, and too many units of one product over two codes, are refused by name', async () => {
+    payware.reset();
+    const open = await create({ lines: [{ id: 'pr5555555e', quantity: 1 }] });
+    assert.match(text(open), /ERR_SESSION_AMOUNT_SET_BY_PAYER[\s\S]*pr5555555e \(Donation\)/);
+    const accepted = await create({ lines: [{ id: PRODUCT, quantity: 98 }, { id: 'pl12345678', quantity: 1 }] });
+    assert.notEqual(accepted.isError, true);
+    const many = await create({ lines: [{ id: PRODUCT, quantity: 99 }, { id: 'pl12345678', quantity: 1 }] });
+    assert.equal(many.isError, true);
+    assert.match(text(many), /ERR_SESSION_INVALID_LINES[\s\S]*pr12345678 \(Vase\); pl12345678 \(Vase, pr12345678\)/);
+  });
+
+  test('a refusal without products says nothing about products', async () => {
+    payware.reset();
+    const result = await create({ lines: [{ id: PRODUCT, quantity: 1 }], deliveryCountry: 'Bulgaria' });
+    assert.equal(result.isError, true);
+    assert.match(text(result), /ERR_INVALID_DELIVERY_COUNTRY/);
+    assert.doesNotMatch(text(result), /Products concerned/);
+  });
+
+  test('lines payware would refuse are refused before the call', async () => {
+    const line = { id: PRODUCT, quantity: 1 };
+    const refused = [
+      undefined, [], Array(21).fill(line),
+      ...['pw12345678', 'piABC12345', 'pa12345678', 'PR12345678', 'pr123', '', undefined].map(id => [{ id, quantity: 1 }]),
+      ...[0, 100, 1.5, '2', null, undefined].map(quantity => [{ id: PRODUCT, quantity }])
+    ];
+    payware.reset();
+    for (const lines of refused) {
+      const result = await create({ lines });
+      assert.equal(result.isError, true, JSON.stringify(lines)?.slice(0, 80));
+    }
+    assert.equal(payware.requests().length, 0, 'nothing was sent');
+    assert.notEqual((await create({ lines: Array(20).fill(line) })).isError, true, '20 lines are accepted');
+  });
+
+  test('it is a write, for institutions only, and has no Idempotency-Key', () => {
+    for (const registry of [getMerchantTools, getISVTools, getPayerTools]) assert.equal(tool(registry(), 'payware_fi_create_purchase_session'), undefined);
+    const { annotations, inputSchema, description } = fi('payware_fi_create_purchase_session');
+    assert.deepEqual([annotations.readOnlyHint, annotations.destructiveHint, annotations.idempotentHint], [false, false, false]);
+    assert.deepEqual(inputSchema.required, ['lines']);
+    assert.deepEqual([inputSchema.properties.lines.minItems, inputSchema.properties.lines.maxItems], [1, 20]);
+    assert.ok(!('idempotencyKey' in inputSchema.properties));
+    assert.match(description, /basketKey/);
+  });
+
+  test('reading, quoting and processing a session name the products the refusal names', async () => {
+    const refusal = { errorCode: 'ERR_SESSION_ITEM_UNAVAILABLE', message: 'x', correlationId: 'c', products: [{ id: 'pl12345678', productId: PRODUCT, name: 'Vase' }] };
+    for (const [name, args] of [
+      ['payware_operations_get_transaction_status', {}],
+      ['payware_fi_quote', {}],
+      ['payware_operations_process_transaction', { friendlyName: 'Jane Doe', currency: 'EUR', reasonL1: 'Test', amount: '45.00' }]
+    ]) {
+      payware.reset();
+      payware.sandbox.respondWith(409, refusal);
+      const result = await as('payment_institution', () => fi(name).handler({ transactionId: 'pa12345678', ...args }));
+      assert.equal(result.isError, true, name);
+      assert.match(text(result), /Products concerned: pl12345678 \(Vase, pr12345678\)/, name);
+    }
+  });
+
+  test('the offer read and the soundbite tool explain basketKey', () => {
+    for (const name of ['payware_operations_get_transaction_status', 'payware_operations_soundbite_transaction']) {
+      assert.match(fi(name).description, /basketKey/, name);
+      assert.match(fi(name).description, /payware_fi_create_purchase_session/, name);
+    }
+  });
+});
+
 describe('institution tools: tip and re-pricing (spec 24.1, 24.2)', () => {
   const fi = name => tool(getPaymentInstitutionTools(), name);
   const BASE = { friendlyName: 'Jane Doe', currency: 'EUR', reasonL1: 'Test Merchant - Main store' };
@@ -681,7 +821,7 @@ describe('institution tools: tip and re-pricing (spec 24.1, 24.2)', () => {
 
   test('a bank without an address screen may send the payer to the page for a shippable pa; a merchant\'s pw never asks for an address', () => {
     const status = fi('payware_operations_get_transaction_status').description;
-    assert.match(status, /\?delivery\` for a shippable session without a confirmed address/);
+    assert.match(status, /\?delivery\` for an agent's shippable session without a confirmed address/);
     const process = fi('payware_operations_process_transaction');
     assert.match(process.inputSchema.properties.deliveryAddress.description, /a shippable product, or a session with a shippable line/);
     // #441 (trOptions.collectDeliveryAddress) was removed before release on 2026-11-17: no tool offers or mentions it.

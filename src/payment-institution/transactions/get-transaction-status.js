@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { createJWTToken } from '../../core/auth/jwt-token.js';
 import { getSandboxUrl, getProductionUrl, getPartnerIdSafe, getPrivateKeySafe, privateKeyVariable } from '../../config/env.js';
-import { apiErrorResult } from '../../shared/api-errors.js';
+import { apiErrorResult, productsAtFault } from '../../shared/api-errors.js';
 import { READS } from '../../shared/tool-annotations.js';
 import { pathSegment } from '../../shared/path-segment.js';
 
@@ -75,7 +75,7 @@ export const getPITransactionStatusTool = {
 - Get participant information (payee account, friendly names, BICs)
 - Check remaining time to live
 - Fetch what to display to the payer for a product-originated transaction
-- Read an agent purchase session (a \`pa\` id): its lines, delivery and total
+- Read a purchase session (a \`pa\` id, prepared by a buyer's agent or created by your institution): its lines, delivery and total
 
 **Response includes:**
 - Transaction ID and type
@@ -95,7 +95,9 @@ Discriminate a product-originated transaction by the **presence of the object**,
 individual fields. It carries: \`productId\`, \`type\`, \`name\`, \`shortDescription\`, \`longDescription\`,
 \`imageUrl\`, \`imageDigest\`, \`imageContentType\`, \`imageBytes\`, \`termsUrl\`, \`termsText\`,
 \`regularPrice\`, \`shippable\`, \`quickPay\`, \`shopName\`, \`sku\`, \`upc\` (the merchant's own
-references, present only when the merchant filled them in). Absent properties are omitted.
+references, present only when the merchant filled them in), \`basketKey\`. Absent properties are omitted.
+
+🧺 **\`product.basketKey\`: which products can be paid together** (pr, pl and ps reads, and the soundbite answer). Products with the same key can share a basket, that is one purchase session your institution creates with \`payware_fi_create_purchase_session\`. **A product without a key cannot go in any basket**: pay it alone. The key is opaque: compare it, never parse it.
 
 Four rules a payer-facing app must follow:
 
@@ -129,7 +131,7 @@ Four rules a payer-facing app must follow:
 
 **Optional \`deliveryCountry\` and \`quantity\`** (pr, pl and ps reads; \`deliveryCountry\` also for a pa): the ISO alpha-2 country the delivery is priced for (else 400 \`ERR_INVALID_DELIVERY_COUNTRY\`) and the quantity, 1-99, default 1 (else 400 \`ERR_INVALID_QUANTITY\`). A read with them records the product view once, as any first read does; to **re-read the price** after the payer picks a country or a quantity, use \`payware_fi_quote\`, which has no side effects.
 
-🤖 **\`pa\`: an agent purchase session.** An AI agent builds a basket on a payware link and hands the payer a link with a \`pa\` id. Read it here like any other id. \`transactionId\` is the \`pa\`, \`transactionType\` is SHIPPABLE when any line is, \`amount\` equals \`total\`, \`reasonL1\` is "company - shop", \`reasonL2\` a summary such as "Vase (+1)" (once the payer has confirmed their own address on payware's page it ends with the destination, such as "Vase (+1) - to 1000 Sofia, BG": show it before the payer approves), and \`timeToLive\` the smallest of its products'. There is no \`product\` block; the lines carry what to show. \`delivery.address\` is present when the session holds one (the agent's, or one the payer entered on payware's page), and only authenticated institutions ever read it: never a merchant before payment, never the public. **A session that holds an address is priced for that address's country**, whatever \`deliveryCountry\` says; \`deliveryCountry\` prices a session without one. If your payer delivers elsewhere, re-price with \`payware_fi_quote\` for that country and pay that total: a different country is re-priced, never refused for its price, whoever entered the session's address (only a country the shop does not serve is refused). \`delivery.addressVersion\` comes with \`delivery.address\`: when you process without your own address, send it back as \`deliveryAddressVersion\` (a missing or older one is 409 \`ERR_SESSION_ADDRESS_CHANGED\`: the address was changed on payware's page after your read). \`delivery.addressConfirmed: true\` means the payer confirmed the address on payware's page, where they may also replace an agent's address with their own; only an address the payer entered there stands in for yours when you process without one, an agent's address never does. A bank that cannot capture addresses opens \`https://{link host}/{pa}?delivery\` for a shippable session without a confirmed address: the payer enters and confirms their own there and returns with the same \`pa\`. **Routing rule:** a \`product\` object, or \`items\` whose lines carry a \`productId\`, means a product review screen. Errors: 404 \`ERR_SESSION_NOT_FOUND\` or \`ERR_SESSION_EXPIRED\`. Process it with \`payware_operations_process_transaction\` (amount = \`total\`).
+🤖 **\`pa\`: a purchase session.** A basket: an AI agent builds one on a payware link and hands the payer a link with a \`pa\` id, or your institution creates one from products collected in its app (\`payware_fi_create_purchase_session\`). Read it here like any other id. **A session an institution created is read, quoted and paid by that institution only**: for anyone else it does not exist (404 \`ERR_SESSION_NOT_FOUND\`). It holds no address, and payware's page does not open it: send \`deliveryAddress\` when you process a shippable one. \`transactionId\` is the \`pa\`, \`transactionType\` is SHIPPABLE when any line is, \`amount\` equals \`total\`, \`reasonL1\` is "company - shop", \`reasonL2\` a summary such as "Vase (+1)" (once the payer has confirmed their own address on payware's page it ends with the destination, such as "Vase (+1) - to 1000 Sofia, BG": show it before the payer approves), and \`timeToLive\` the smallest of its products'. There is no \`product\` block; the lines carry what to show. \`delivery.address\` is present when the session holds one (the agent's, or one the payer entered on payware's page), and only authenticated institutions ever read it: never a merchant before payment, never the public. **A session that holds an address is priced for that address's country**, whatever \`deliveryCountry\` says; \`deliveryCountry\` prices a session without one. If your payer delivers elsewhere, re-price with \`payware_fi_quote\` for that country and pay that total: a different country is re-priced, never refused for its price, whoever entered the session's address (only a country the shop does not serve is refused). \`delivery.addressVersion\` comes with \`delivery.address\`: when you process without your own address, send it back as \`deliveryAddressVersion\` (a missing or older one is 409 \`ERR_SESSION_ADDRESS_CHANGED\`: the address was changed on payware's page after your read). \`delivery.addressConfirmed: true\` means the payer confirmed the address on payware's page, where they may also replace an agent's address with their own; only an address the payer entered there stands in for yours when you process without one, an agent's address never does. A bank that cannot capture addresses opens \`https://{link host}/{pa}?delivery\` for an agent's shippable session without a confirmed address: the payer enters and confirms their own there and returns with the same \`pa\`. **Routing rule:** a \`product\` object, or \`items\` whose lines carry a \`productId\`, means a product review screen. Errors: 404 \`ERR_SESSION_NOT_FOUND\` or \`ERR_SESSION_EXPIRED\`, 409 \`ERR_SESSION_COMPLETED\` (already paid) or \`ERR_SESSION_ITEM_UNAVAILABLE\` (a product went off sale; for a session your institution created, also when a product moved to another shop or currency, became payer-priced (0.00), or is shippable on a plan without delivery, and \`products\` in the error names it). Process it with \`payware_operations_process_transaction\` (amount = \`total\`).
 
 For a \`pr\`, \`pl\` or \`ps\` identifier the values are resolved live (product -> shop -> merchant fallback, then
 plan gating); for the resulting \`pw\` transaction they are the snapshot frozen at creation, so what
@@ -149,7 +151,7 @@ with ERR_FEE_MISMATCH.
     properties: {
       transactionId: {
         type: "string",
-        description: "The id to look up: 'pw' (a transaction), 'pr' (product), 'pl' (placement: pays as its product, and the payment is attributed to the placement), 'ps' (soundbite), 'pi' (a POI: its pending price as transaction data) or 'pa' (an agent purchase session: its lines and total). Up to 32 characters (identifiers may grow beyond today's 10).",
+        description: "The id to look up: 'pw' (a transaction), 'pr' (product), 'pl' (placement: pays as its product, and the payment is attributed to the placement), 'ps' (soundbite), 'pi' (a POI: its pending price as transaction data) or 'pa' (a purchase session, an agent's or your own: its lines and total). Up to 32 characters (identifiers may grow beyond today's 10).",
         pattern: "^(pw|pr|pl|ps|pi|pa)[0-9A-Za-z]{8,30}$"
       },
       deliveryCountry: {
@@ -297,7 +299,7 @@ ${locked
 - Message: ${result.error.message}
 - Status: ${result.error.status || 'N/A'}
 - Code: ${result.error.code || 'N/A'}
-
+${productsAtFault(result.error)}
 **Full Error Response:**
 \`\`\`json
 ${JSON.stringify(result.error.details || result.error, null, 2)}

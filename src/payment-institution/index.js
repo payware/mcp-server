@@ -9,6 +9,7 @@
  * - P2P cross-institution payments
  * - Extended TTL ranges (up to 30 days)
  * - Soundbite transaction support
+ * - Purchase sessions: several products of one shop in one payment
  * - Transaction history access
  * - Callback handling (TRANSACTION_PROCESSED, TRANSACTION_FINALIZED)
  * - Merchant introductions (links to business customers, account and representative confirmations)
@@ -23,6 +24,7 @@ import { getPITransactionHistoryTool } from './transactions/get-transaction-hist
 import { soundbiteTransactionTool } from './transactions/soundbite-transaction.js';
 import { simulatePICallbackTool } from './transactions/simulate-pi-callback.js';
 import { quoteTool } from './transactions/quote.js';
+import { createPurchaseSessionTool } from './transactions/create-purchase-session.js';
 
 // Merchant introductions: invite the institution's business customers, confirm accounts and representative
 import { introductionsTools } from './introductions/tools.js';
@@ -56,6 +58,7 @@ export const paymentInstitutionTools = [
   soundbiteTransactionTool,
   simulatePICallbackTool,
   quoteTool,
+  createPurchaseSessionTool,
 
   // Merchant introductions
   ...introductionsTools,

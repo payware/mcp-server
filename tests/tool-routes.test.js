@@ -122,6 +122,8 @@ const ROUTES = {
 
   // Institutions only: re-prices pr, pl, ps and pa with no side effects (spec 22.3, same caveat).
   payware_fi_quote: `GET /api/transactions/${PRODUCT}/quote`,
+  // Institutions only: a purchase session from products collected in the bank's app (PurchaseSessionController).
+  payware_fi_create_purchase_session: 'POST /api/purchase-sessions',
 
   payware_poi_list: 'GET /api/poi',
   payware_poi_create: 'POST /api/poi',
@@ -234,6 +236,7 @@ const SAMPLE = {
   from: '2026-10-19', to: '2026-10-26',
   buys: [{ name: 'TV January', seller: 'Example TV Group', medium: 'TV', country: 'DE', timeZone: 'Europe/Berlin', boughtBy: 'PLAYS', nightAirings: 'CALENDAR' }],
   expectedVersion: 3, airingId: 1042, version: 3,
+  lines: [{ id: PRODUCT, quantity: 1 }],
   // A shop's delivery table; the product tool's rows are in EXTRA_ARGS (a different shape).
   countries: [{ country: 'BG', currency: 'EUR', fee: '5.00' }],
   // Merchant introductions. The instruction must be at most 90 days old and not in the future.

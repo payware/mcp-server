@@ -109,6 +109,8 @@ const API_ROUTES = [
   ['GET', `/api/transactions-history/${SEG}`, 'getTransactionHistory', 'merchant_fi'],
   // Institutions only (ApiTier.FI): re-prices pr, pl, ps and pa with no side effects.
   ['GET', `/api/transactions/${SEG}/quote`, 'quote', 'fi'],
+  // Institutions only: a purchase session from the products collected in the bank's app.
+  ['POST', '/api/purchase-sessions', 'createPurchaseSession', 'fi'],
 
   ['GET', '/api/products', 'listProducts', 'merchant'],
   ['POST', '/api/products', 'createProduct', 'merchant'],
@@ -394,6 +396,63 @@ export function transactionDto(id, overrides = {}) {
  * The shops' active shippable products, for the shop delivery PUT's undeliverableProducts (server DeliverySettingsService,
  * VG 2026-11-15): those whose currency has no row in a non-empty saved table.
  */
+/**
+ * What a basket line may name: the code as scanned -> its product. The placement and the product are the same vase; the
+ * soundbite is another product of its shop. The rest are the products a basket refuses.
+ */
+export const BASKET_CODES = {
+  pr12345678: { productId: 'pr12345678', name: 'Vase', shopCode: 'SHOP01', currency: 'EUR', price: '40.00', shippable: true },
+  pl12345678: { productId: 'pr12345678', name: 'Vase', shopCode: 'SHOP01', currency: 'EUR', price: '40.00', shippable: true },
+  ps2222222b: { productId: 'pr2222222b', name: 'Song', shopCode: 'SHOP01', currency: 'EUR', price: '9.75', shippable: false },
+  pr3333333c: { productId: 'pr3333333c', name: 'Lamp', shopCode: 'SHOP02', currency: 'EUR', price: '20.00', shippable: false },
+  pl4444444d: { productId: 'pr4444444d', name: 'Chair', shopCode: 'SHOP02', currency: 'EUR', price: '60.00', shippable: false },
+  pr5555555e: { productId: 'pr5555555e', name: 'Donation', shopCode: 'SHOP01', currency: 'EUR', price: '0.00', shippable: false }
+};
+
+/** A product a refusal names: `id` as sent, the rest only when the code is known. */
+const atFault = id => ({ id, ...(BASKET_CODES[id] && { productId: BASKET_CODES[id].productId, name: BASKET_CODES[id].name }) });
+
+/** The basket's lines with those of one product merged: the first id stays, the quantities add up. */
+function mergedLines(lines) {
+  const merged = new Map();
+  for (const { id, quantity } of lines) {
+    const product = BASKET_CODES[id];
+    const line = merged.get(product.productId) ?? { id, product, quantity: 0 };
+    line.quantity += quantity;
+    merged.set(product.productId, line);
+  }
+  return [...merged.values()];
+}
+
+/** The refusals of POST /api/purchase-sessions, in the server's order; each names every product of its kind. */
+function purchaseSessionRefusal({ deliveryCountry, lines }) {
+  const refuse = (status, code, ids) => {
+    const refusal = err(status, code);
+    if (ids?.length > 0) refusal.body.products = ids.map(atFault);
+    return refusal;
+  };
+  if (present(deliveryCountry) && !/^[A-Za-z]{2}$/.test(deliveryCountry)) return refuse(400, 'ERR_INVALID_DELIVERY_COUNTRY');
+  if (!Array.isArray(lines) || lines.length < 1 || lines.length > 20) return refuse(400, 'ERR_SESSION_INVALID_LINES');
+  // The body does not deserialise with a quantity that is not a whole number.
+  if (lines.some(l => typeof l.quantity === 'number' && !Number.isInteger(l.quantity))) return refuse(400, 'ERR_INVALID_QUANTITY');
+  const wellFormed = id => /^(pr|pl|ps)[0-9A-Za-z]{8}$/.test(id ?? '');
+  const malformed = lines.filter(l => !wellFormed(l.id) || !(Number.isInteger(l.quantity) && l.quantity >= 1 && l.quantity <= 99));
+  // A malformed id is not echoed.
+  if (malformed.length > 0) return refuse(400, 'ERR_SESSION_INVALID_LINES', malformed.map(l => l.id).filter(wellFormed));
+  const unknown = [...new Set(lines.map(l => l.id))].filter(id => !BASKET_CODES[id]);
+  if (unknown.length > 0) return refuse(404, 'ERR_MISSING_PRODUCT', unknown);
+  // From here every id sent of a product at fault is named, once.
+  const ids = [...new Set(lines.map(l => l.id))];
+  const units = new Map(mergedLines(lines).map(l => [l.product.productId, l.quantity]));
+  const tooMany = ids.filter(id => units.get(BASKET_CODES[id].productId) > 99);
+  if (tooMany.length > 0) return refuse(400, 'ERR_SESSION_INVALID_LINES', tooMany);
+  const otherShop = ids.filter(id => BASKET_CODES[id].shopCode !== BASKET_CODES[ids[0]].shopCode);
+  if (otherShop.length > 0) return refuse(400, 'ERR_SESSION_MIXED_SHOPS', otherShop);
+  const payerSet = ids.filter(id => Number(BASKET_CODES[id].price) === 0);
+  if (payerSet.length > 0) return refuse(400, 'ERR_SESSION_AMOUNT_SET_BY_PAYER', payerSet);
+  return null;
+}
+
 const SHIPPABLE_PRODUCTS = [{ shopCode: 'SHOP01', productId: 'prVase0001', name: 'Vase', currency: 'EUR' }];
 
 const PRODUCT_DTO = {
@@ -693,6 +752,7 @@ export class PaywareModel {
         if (!/^(pr|pl|ps|pa)/.test(id)) return err(400, 'ERR_INVALID_TRANSACTION_ID');
         return offerQueryRefusal(req.query);
       }
+      case 'createPurchaseSession': return purchaseSessionRefusal(body);
       case 'setShopDelivery': {
         const rows = body.countries;
         if (!Array.isArray(rows) || rows.length > 250) return err(400, 'ERR_INVALID_DELIVERY_SETTINGS');
@@ -995,6 +1055,30 @@ export class PaywareModel {
             items: [{ type: 'ITEM', productId: IDS.PRODUCT, name: 'Vase', quantity, unitPrice: '40.00', amount: (40 * quantity).toFixed(2) }],
             total: (40 * quantity).toFixed(2)
           }
+        };
+      }
+
+      case 'createPurchaseSession': {
+        // What a read of the new pa answers. The shop delivers to BG only, for 5.00.
+        const { deliveryCountry, lines } = body0(req);
+        const country = deliveryCountry?.toUpperCase();
+        const basket = mergedLines(lines);
+        const shippable = basket.some(l => l.product.shippable);
+        const items = basket.map(({ product, quantity }) => ({
+          type: 'ITEM', productId: product.productId, name: product.name, quantity, unitPrice: product.price,
+          amount: (Number(product.price) * quantity).toFixed(2), shippable: product.shippable
+        }));
+        if (shippable && country === 'BG') items.push({ type: 'SHIPPING', name: 'Delivery', country, amount: '5.00' });
+        const total = items.reduce((sum, i) => sum + Number(i.amount), 0).toFixed(2);
+        return {
+          status: 201,
+          headers: { Location: '/api/transactions/pa12345678' },
+          body: transactionDto('pa12345678', {
+            transactionType: shippable ? 'SHIPPABLE' : 'DEFAULT', amount: total, total, items,
+            ...(shippable && {
+              delivery: { ...(country && { country, countryServed: country === 'BG' }), countries: [{ country: 'BG', amount: '5.00' }] }
+            })
+          })
         };
       }
 
